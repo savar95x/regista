@@ -484,8 +484,7 @@ function searchResults() {
 
 function settings(main) {
   const st = s.settings, ds = Drive.state, use = Store.usage();
-  main.append(h('div', { class: 'head' }, h('h1', {}, 'Settings')));
-  main.append(h('p', { class: 'sub' }, ''));
+  main.append(h('div', { class: 'head', style: { marginBottom: '8px' } }, h('h1', {}, 'Settings')));
 
   // Account & sync
   main.append(h('div', { class: 'section-title' }, 'Sync'));
