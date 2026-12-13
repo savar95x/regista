@@ -84,6 +84,8 @@ dependencies {
     implementation("androidx.compose.ui:ui-text-google-fonts")
     implementation("androidx.graphics:graphics-shapes:1.0.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    // Google sign-in for Drive sync (AuthorizationClient, scope drive.appdata): Drive.kt.
+    implementation("com.google.android.gms:play-services-auth:22.0.0")
 
     // Unit tests for the big-match rules, plus screenshot rendering (Robolectric, native graphics) in CI.
     testImplementation("junit:junit:4.13.2")

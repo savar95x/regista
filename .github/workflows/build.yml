@@ -9,6 +9,7 @@ on:
       - "**.md"
       - "docs/**"
       - "scripts/**"
+      - "web/**"
   workflow_dispatch:
 
 permissions:

@@ -91,6 +91,7 @@ object Store {
         catalogAt = p.getLong("catalogAt", 0)
         eloAt = p.getLong("eloAt", 0)
         nationAt = p.getLong("nationAt", 0)
+        Drive.load(app)
         runCatching {
             val o = JSONObject(file("elo_nations.json").readText())
             o.keys().asSequence().associateWith { o.getInt(it) }
@@ -148,25 +149,32 @@ object Store {
     // Alarm work happens off the main thread so switches and buttons respond instantly.
     private fun changed(ctx: Context) = Reminders.rescheduleAsync(ctx)
 
+    /** A choice changed here: stamp its section so sync knows this side is newer, and push it soon. */
+    private fun edited(ctx: Context, section: String) {
+        prefs().edit().putLong("at_$section", System.currentTimeMillis()).apply()
+        changed(ctx)
+        Drive.soon(ctx)
+    }
+
     fun updateSettings(ctx: Context, f: (Settings) -> Settings) {
         settings = f(settings)
         prefs().edit().putString("settings", settings.toJson().toString()).apply()
-        changed(ctx)
+        edited(ctx, "settings")
     }
 
     fun follow(ctx: Context, team: Team, mode: FollowMode = FollowMode.ALL) {
         follows = follows.filterNot { it.team.id == team.id || it.team.key == team.key } + Follow(team, mode)
-        saveFollows(); changed(ctx)
+        saveFollows(); edited(ctx, "follows")
     }
 
     fun setMode(ctx: Context, team: Team, mode: FollowMode) {
         follows = follows.map { if (it.team.id == team.id) it.copy(mode = mode) else it }
-        saveFollows(); changed(ctx)
+        saveFollows(); edited(ctx, "follows")
     }
 
     fun unfollow(ctx: Context, team: Team) {
         follows = follows.filterNot { it.team.id == team.id }
-        saveFollows(); changed(ctx)
+        saveFollows(); edited(ctx, "follows")
     }
 
     fun isFollowing(team: Team) = follows.any { (it.team.id.isNotEmpty() && it.team.id == team.id) || it.team.key == team.key }
@@ -175,17 +183,17 @@ object Store {
 
     fun addBig(ctx: Context, team: Team) {
         bigTeams = bigTeams.filterNot { it.key == team.key } + team
-        saveBig(); changed(ctx)
+        saveBig(); edited(ctx, "big")
     }
 
     fun removeBig(ctx: Context, team: Team) {
         bigTeams = bigTeams.filterNot { it.key == team.key }
-        saveBig(); changed(ctx)
+        saveBig(); edited(ctx, "big")
     }
 
     fun resetBig(ctx: Context) {
         bigTeams = Rules.defaultBigTeams
-        prefs().edit().remove("big").apply(); changed(ctx)
+        prefs().edit().remove("big").apply(); edited(ctx, "big")
     }
 
     private fun saveBig() = prefs().edit().putString("big", bigTeams.toJsonArray { it.toJson() }.toString()).apply()
@@ -193,7 +201,64 @@ object Store {
     fun setMuted(ctx: Context, matchId: String, mute: Boolean) {
         muted = if (mute) muted + matchId else muted - matchId
         prefs().edit().putStringSet("muted", muted).apply()
-        changed(ctx)
+        edited(ctx, "muted")
+    }
+
+    // ---------------------------------------------------------------- Google Drive sync (Drive.kt)
+
+    /** Sections of regista.json, each with the time it last changed here. */
+    val SECTIONS = listOf("follows", "big", "muted", "settings")
+
+    /** Your choices as regista.json: the same format the website writes (web/js/store.js). */
+    fun snapshot(): JSONObject {
+        val p = prefs()
+        val at = SECTIONS.associateWith { p.getLong("at_$it", 0) }
+        return JSONObject()
+            .put("app", "regista").put("v", 1).put("updatedAt", at.values.max())
+            .put("follows", JSONObject().put("at", at["follows"]).put("items", follows.toJsonArray { it.toJson() }))
+            .put("big", JSONObject().put("at", at["big"]).put("items", if (p.contains("big")) bigTeams.toJsonArray { it.toJson() } else JSONObject.NULL))
+            .put("muted", JSONObject().put("at", at["muted"]).put("items", JSONArray(muted.toList())))
+            .put("settings", JSONObject().put("at", at["settings"]).put("value", settings.toJson()))
+    }
+
+    /** Takes each section of [remote] that changed more recently than here. Returns true if anything changed. */
+    fun merge(ctx: Context, remote: JSONObject): Boolean {
+        if (remote.optString("app") != "regista") return false
+        val p = prefs()
+        val e = p.edit()
+        var any = false
+        fun take(name: String, apply: (JSONObject) -> Unit) {
+            val r = remote.optJSONObject(name) ?: return
+            val at = r.optLong("at")
+            if (at <= p.getLong("at_$name", 0)) return
+            runCatching { apply(r) }.onSuccess { e.putLong("at_$name", at); any = true }
+        }
+        take("follows") { r ->
+            follows = r.optJSONArray("items").mapObjects { o -> Follow.fromJson(o).takeIf { it.team.name.isNotBlank() } }
+            e.putString("follows", follows.toJsonArray { it.toJson() }.toString())
+        }
+        take("big") { r ->
+            val items = r.optJSONArray("items")
+            if (items == null) {
+                bigTeams = Rules.defaultBigTeams
+                e.remove("big")
+            } else {
+                bigTeams = items.mapObjects { o -> Team.fromJson(o).takeIf { it.name.isNotBlank() } }
+                e.putString("big", bigTeams.toJsonArray { it.toJson() }.toString())
+            }
+        }
+        take("muted") { r ->
+            val a = r.optJSONArray("items") ?: JSONArray()
+            muted = (0 until a.length()).mapNotNullTo(HashSet()) { a.optString(it).ifBlank { null } }
+            e.putStringSet("muted", muted)
+        }
+        take("settings") { r ->
+            settings = Settings.fromJson(r.optJSONObject("value"))
+            e.putString("settings", settings.toJson().toString())
+        }
+        e.apply()
+        if (any) changed(ctx)
+        return any
     }
 
     // ---------------------------------------------------------------- sync results
