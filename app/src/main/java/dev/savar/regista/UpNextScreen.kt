@@ -4,6 +4,9 @@ package dev.savar.regista
 
 import dev.savar.kit.UpdateCard
 
+import android.content.Context
+import android.content.Intent
+import android.provider.CalendarContract
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BatteryAlert
+import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
@@ -106,7 +110,7 @@ fun UpNextScreen(
         modifier = Modifier.fillMaxSize().padding(pad),
     ) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-            item { NextReminderLine(now) }
+            item { NextReminderLine(now) { selected = it } }
 
             item { UpdateCard(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
 
@@ -155,19 +159,36 @@ fun UpNextScreen(
 }
 
 @Composable
-private fun NextReminderLine(now: Long) {
+private fun NextReminderLine(now: Long, onOpen: (String) -> Unit) {
     val next = remember(Store.matches, Store.settings, Store.muted, Store.follows, Store.bigTeams, now) { Reminders.plan(now).firstOrNull() }
     val text = when {
         next != null -> "Next reminder ${Fmt.until(next.third, now)} · ${next.first.home.short} vs ${next.first.away.short}"
         Store.follows.isEmpty() && !Store.settings.bigMatchesOn -> "Follow teams to get reminders"
         else -> "No reminders scheduled"
     }
-    Text(
-        text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
-    )
+    // Tapping the line opens the match it's about.
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .then(if (next != null) Modifier.clickable { onOpen(next.first.id) } else Modifier)
+            .padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            if (next != null) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsOff,
+            contentDescription = null,
+            tint = if (next != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 @Composable
@@ -211,13 +232,11 @@ private fun MatchRow(m: Match, reasons: List<Reason>, now: Long, muted: Boolean,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Spacer(Modifier.width(8.dp))
-        Icon(
-            if (muted) Icons.Rounded.NotificationsOff else Icons.Rounded.NotificationsActive,
-            contentDescription = if (muted) "Muted" else "Reminders on",
-            tint = if (muted) scheme.onSurfaceVariant else scheme.primary,
-            modifier = Modifier.size(20.dp),
-        )
+        // Reminders are the default, so only the exception gets an icon.
+        if (muted) {
+            Spacer(Modifier.width(8.dp))
+            Icon(Icons.Rounded.NotificationsOff, contentDescription = "Muted", tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        }
     }
 }
 
@@ -284,8 +303,19 @@ private fun Loading() {
         Spacer(Modifier.height(16.dp))
         Text("Fetching fixtures…", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Store.sync.error?.let {
+            val ctx = LocalContext.current
             Spacer(Modifier.height(8.dp))
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            Text(
+                it,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 32.dp),
+            )
+            if (!Store.syncing) {
+                Spacer(Modifier.height(16.dp))
+                FilledTonalButton(onClick = { Sync.syncNow(ctx) }) { Text("Try again") }
+            }
         }
     }
 }
@@ -407,6 +437,16 @@ fun MatchSheet(m: Match, reasons: List<Reason>, onDismiss: () -> Unit) {
                     }
                 }
             }
+            if (!m.timeTbd && m.kickoff > System.currentTimeMillis()) {
+                FilledTonalButton(
+                    onClick = { addToCalendar(ctx, m) },
+                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 20.dp),
+                ) {
+                    Icon(Icons.Rounded.EventAvailable, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Add to calendar")
+                }
+            }
             Spacer(Modifier.height(24.dp))
             Column(Modifier.padding(horizontal = 16.dp)) {
                 Group("Reminders") {
@@ -441,6 +481,8 @@ fun MatchSheet(m: Match, reasons: List<Reason>, onDismiss: () -> Unit) {
 
 @Composable
 private fun FaceOffTeam(t: Team, modifier: Modifier) {
+    val ctx = LocalContext.current
+    val follow = Store.follows.firstOrNull { (it.team.id.isNotEmpty() && it.team.id == t.id) || it.team.key == t.key }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Crest(t, 64.dp)
         Spacer(Modifier.height(10.dp))
@@ -451,7 +493,26 @@ private fun FaceOffTeam(t: Team, modifier: Modifier) {
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+        Spacer(Modifier.height(6.dp))
+        // Follow straight from a match you found through big matches; tap again to unfollow.
+        Chip(
+            selected = follow != null,
+            onClick = { if (follow != null) Store.unfollow(ctx, follow.team) else Store.follow(ctx, t) },
+        ) { Text(if (follow != null) "Following" else "Follow") }
     }
+}
+
+/** Opens the calendar app's new-event screen, pre-filled; nothing is written without the user saving it. */
+private fun addToCalendar(ctx: Context, m: Match) {
+    val intent = Intent(Intent.ACTION_INSERT)
+        .setData(CalendarContract.Events.CONTENT_URI)
+        .putExtra(CalendarContract.Events.TITLE, "${m.home.name} vs ${m.away.name}")
+        .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, m.kickoff)
+        .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, m.kickoff + 2 * 3_600_000L)
+        .putExtra(CalendarContract.Events.EVENT_LOCATION, m.venue)
+        .putExtra(CalendarContract.Events.DESCRIPTION, listOfNotNull(m.compName, m.stage.takeIf { it.isNotBlank() }).joinToString(" · "))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { ctx.startActivity(intent) }
 }
 
 @Composable

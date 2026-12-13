@@ -11,6 +11,7 @@ import dev.savar.kit.KitSwitchRow
 import dev.savar.kit.kitTopBarColors
 
 import android.content.Context
+import androidx.compose.runtime.staticCompositionLocalOf
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
@@ -157,6 +158,9 @@ internal fun Chip(selected: Boolean, onClick: () -> Unit, label: @Composable () 
         },
     )
 }
+
+/** Shows "message · Undo" in the app's snackbar; [undo] runs if tapped. Provided by RegistaRoot. */
+internal val LocalUndo = staticCompositionLocalOf<(message: String, undo: () -> Unit) -> Unit> { { _, _ -> } }
 
 internal fun openUrl(ctx: Context, url: String) {
     runCatching {

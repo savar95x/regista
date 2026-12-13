@@ -39,6 +39,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -157,11 +164,22 @@ fun RegistaRoot(
             start(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
     }
 
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val undo: (String, () -> Unit) -> Unit = { message, revert ->
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            if (snackbar.showSnackbar(message, "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) revert()
+        }
+    }
+
     BackHandler(enabled = bigPage) { bigPage = false }
     BackHandler(enabled = !bigPage && tab != Tab.UP_NEXT) { tab = Tab.UP_NEXT }
 
+    CompositionLocalProvider(LocalUndo provides undo) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
+        snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                 Tab.entries.forEach { t ->
@@ -208,6 +226,7 @@ fun RegistaRoot(
     }
 
     search?.let { purpose -> TeamSearchSheet(purpose) { search = null } }
+    }
 
     // A tap on a reminder opens Up next with that match's sheet.
     androidx.compose.runtime.LaunchedEffect(openMatch) { if (openMatch != null) tab = Tab.UP_NEXT }
