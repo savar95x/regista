@@ -75,13 +75,13 @@ import java.net.URL
  * Mock-up only (branch palette-mock): two redesign directions for Up next and the match sheet.
  * Standalone composables with fixed data; nothing here is used by the app.
  */
-private data class MTeam(val name: String, val abbr: String, val crest: String, val colour: Color)
-private data class MMatch(
+internal data class MTeam(val name: String, val abbr: String, val crest: String, val colour: Color)
+internal data class MMatch(
     val day: String, val time: String, val until: String?, val comp: String, val compShort: String,
     val home: MTeam, val away: MTeam, val reason: String, val venue: String = "",
 )
 
-private object MockData {
+internal object MockData {
     private fun espn(id: String) = "https://a.espncdn.com/i/teamlogos/soccer/500/$id.png"
     val como = MTeam("Como", "COM", espn("2572"), Color(0xFF1D5FBF))
     val inter = MTeam("Internazionale", "INT", espn("110"), Color(0xFF0A2D8F))
@@ -104,7 +104,7 @@ private object MockData {
 }
 
 /** Crests come from the network in CI (cached per run); a monogram if that fails. */
-private object MockCrests {
+internal object MockCrests {
     private val cache = HashMap<String, Bitmap?>()
     fun get(url: String): Bitmap? = cache.getOrPut(url) {
         runCatching {
@@ -127,7 +127,7 @@ private object MockFonts {
 }
 
 @Composable
-private fun MCrest(t: MTeam, size: Dp, ring: Color? = null) {
+internal fun MCrest(t: MTeam, size: Dp, ring: Color? = null) {
     val bmp = MockCrests.get(t.crest)
     Box(
         Modifier.size(size).then(if (ring != null) Modifier.clip(CircleShape).background(ring) else Modifier),
@@ -482,7 +482,7 @@ private fun Perforation() {
 
 /** A bottom sheet drawn over the screen behind it (dimmed), the way the real ModalBottomSheet looks. */
 @Composable
-private fun SheetOver(behind: @Composable () -> Unit, sheet: @Composable ColumnScope.() -> Unit) {
+internal fun SheetOver(behind: @Composable () -> Unit, sheet: @Composable ColumnScope.() -> Unit) {
     Box(Modifier.fillMaxSize()) {
         behind()
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)))
