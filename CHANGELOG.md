@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0] - 2026-12-16
+- **Follow whole leagues**: Following → Follow a league lists the big five, Primeira Liga, Eredivisie, the Scottish
+  Premiership and the three European cups. The + on a league gives you reminders for every one of its matches.
+- **Pick teams from a league**: open a league to see all its teams and follow any of them with a tap, or turn on
+  "Every match" for the whole league.
+- Matches you get through a league say "Following LaLiga" in Up next and on the reminder.
+
 ## [0.7.0] - 2026-12-13
 - **Sign in with Google** (Settings → Sync): your follows, big teams, mutes and settings sync with
   **Regista on the web** (apps.savar.is-a.dev/regista-web), through one small file (a few KB) in a hidden app
