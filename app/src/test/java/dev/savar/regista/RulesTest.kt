@@ -71,6 +71,15 @@ class RulesTest {
         assertEquals(listOf(Reason.Following(como)), Rules.reasons(m(como, genoa, Comps.SERIE_A), c))
     }
 
+    @Test fun wholeLeagueFollow() {
+        val c = cfg.copy(leagues = setOf(Comps.SERIE_A), bigMatchesOn = false)
+        assertEquals(listOf(Reason.League(Comps.SERIE_A, "Serie A")), Rules.reasons(m(como, genoa, Comps.SERIE_A), c))
+        assertTrue(Rules.reasons(m(bodo, brann, Comps.UECL), c).isEmpty())
+        // A team followed for every match says so; the league doesn't repeat it.
+        val both = c.copy(follows = listOf(Follow(como, FollowMode.ALL)))
+        assertEquals(listOf(Reason.Following(como)), Rules.reasons(m(como, genoa, Comps.SERIE_A), both))
+    }
+
     @Test fun followMatchesByNameAcrossSources() {
         val c = cfg.copy(follows = listOf(Follow(como, FollowMode.ALL)))
         assertEquals(1, Rules.reasons(m(t("fd:7397", "Como 1907"), genoa, Comps.SERIE_A), c).size)

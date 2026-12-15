@@ -73,8 +73,12 @@ object Sync {
             // Team list for search and crests: weekly, always from ESPN (whatever the fixtures source), since
             // football-data.org crests are mostly SVG and it has no national-team list.
             if (Store.catalog.isEmpty() || System.currentTimeMillis() - Store.catalogAt > 7 * 86_400_000L) {
-                runCatching { Espn.teams() }.getOrNull()?.takeIf { it.size > 50 }?.let { teams ->
-                    withContext(Dispatchers.Main) { Store.saveCatalog(teams) }
+                runCatching { Espn.teamLists() }.getOrNull()?.let { lists ->
+                    val teams = lists.values.flatten().distinctBy { it.id }
+                    withContext(Dispatchers.Main) {
+                        if (teams.size > 50) Store.saveCatalog(teams)
+                        Store.saveLeagueTeams(lists.filterKeys { it in Comps.clubLeagues })
+                    }
                 }
             }
 

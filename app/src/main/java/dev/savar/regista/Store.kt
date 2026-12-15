@@ -59,6 +59,10 @@ data class SyncState(val at: Long = 0, val source: String = "", val error: Strin
 object Store {
     var matches by mutableStateOf<List<Match>>(emptyList()); private set
     var follows by mutableStateOf<List<Follow>>(emptyList()); private set
+    /** Whole leagues followed (competition slugs, see [Comps]): every match in them gets reminders. */
+    var leagues by mutableStateOf<Set<String>>(emptySet()); private set
+    /** Each league's teams (club league slug → teams), for the league page. Refreshed with the weekly team list. */
+    var leagueTeams by mutableStateOf<Map<String, List<Team>>>(emptyMap()); private set
     var bigTeams by mutableStateOf(Rules.defaultBigTeams); private set
     var muted by mutableStateOf<Set<String>>(emptySet()); private set
     var settings by mutableStateOf(Settings()); private set
@@ -85,6 +89,7 @@ object Store {
         val p = prefs()
         settings = Settings.fromJson(p.getString("settings", null)?.let { runCatching { JSONObject(it) }.getOrNull() })
         follows = arr(p.getString("follows", null)).mapObjects(Follow::fromJson)
+        leagues = p.getStringSet("leagues", emptySet())!!.toSet()
         p.getString("big", null)?.let { s -> bigTeams = arr(s).mapObjects(Team::fromJson) }
         muted = p.getStringSet("muted", emptySet())!!.toSet()
         sync = SyncState(p.getLong("syncAt", 0), p.getString("syncSource", "")!!, p.getString("syncError", null), p.getInt("syncCount", 0))
@@ -98,6 +103,10 @@ object Store {
         }.getOrNull()?.takeIf { it.size >= 30 }?.let { nationRanks = it }
         matches = readArr("matches.json").mapObjects(Match::fromJson)
         catalog = readArr("teams.json").mapObjects(Team::fromJson)
+        leagueTeams = runCatching {
+            val o = JSONObject(file("league_teams.json").readText())
+            o.keys().asSequence().associateWith { o.optJSONArray(it).mapObjects(Team::fromJson) }
+        }.getOrDefault(emptyMap())
         eloRanks = runCatching {
             val o = JSONObject(file("elo.json").readText())
             o.keys().asSequence().associateWith { o.getInt(it) }
@@ -118,10 +127,11 @@ object Store {
     @Volatile private var upNextCache: Triple<List<Any?>, Long, List<Pair<Match, List<Reason>>>>? = null
 
     fun config(): RuleConfig {
-        val inputs = listOf(follows, bigTeams, settings, eloRanks, nationRanks, muted)
+        val inputs = listOf(follows, leagues, bigTeams, settings, eloRanks, nationRanks, muted)
         cfgCache?.let { (k, v) -> if (k.size == inputs.size && k.indices.all { k[it] === inputs[it] }) return v }
         return RuleConfig(
             follows = follows,
+            leagues = leagues,
             bigTeams = bigTeams,
             bigMatchesOn = settings.bigMatchesOn,
             derbiesOn = settings.derbiesOn,
@@ -179,6 +189,16 @@ object Store {
 
     fun isFollowing(team: Team) = follows.any { (it.team.id.isNotEmpty() && it.team.id == team.id) || it.team.key == team.key }
 
+    fun followLeague(ctx: Context, slug: String) {
+        leagues = leagues + slug
+        prefs().edit().putStringSet("leagues", leagues).apply(); edited(ctx, "leagues")
+    }
+
+    fun unfollowLeague(ctx: Context, slug: String) {
+        leagues = leagues - slug
+        prefs().edit().putStringSet("leagues", leagues).apply(); edited(ctx, "leagues")
+    }
+
     private fun saveFollows() = prefs().edit().putString("follows", follows.toJsonArray { it.toJson() }.toString()).apply()
 
     fun addBig(ctx: Context, team: Team) {
@@ -207,7 +227,7 @@ object Store {
     // ---------------------------------------------------------------- Google Drive sync (Drive.kt)
 
     /** Sections of regista.json, each with the time it last changed here. */
-    val SECTIONS = listOf("follows", "big", "muted", "settings")
+    val SECTIONS = listOf("follows", "leagues", "big", "muted", "settings")
 
     /** Your choices as regista.json: the same format the website writes (web/js/store.js). */
     fun snapshot(): JSONObject {
@@ -216,6 +236,7 @@ object Store {
         return JSONObject()
             .put("app", "regista").put("v", 1).put("updatedAt", at.values.max())
             .put("follows", JSONObject().put("at", at["follows"]).put("items", follows.toJsonArray { it.toJson() }))
+            .put("leagues", JSONObject().put("at", at["leagues"]).put("items", JSONArray(leagues.sorted())))
             .put("big", JSONObject().put("at", at["big"]).put("items", if (p.contains("big")) bigTeams.toJsonArray { it.toJson() } else JSONObject.NULL))
             .put("muted", JSONObject().put("at", at["muted"]).put("items", JSONArray(muted.toList())))
             .put("settings", JSONObject().put("at", at["settings"]).put("value", settings.toJson()))
@@ -236,6 +257,11 @@ object Store {
         take("follows") { r ->
             follows = r.optJSONArray("items").mapObjects { o -> Follow.fromJson(o).takeIf { it.team.name.isNotBlank() } }
             e.putString("follows", follows.toJsonArray { it.toJson() }.toString())
+        }
+        take("leagues") { r ->
+            val a = r.optJSONArray("items") ?: JSONArray()
+            leagues = (0 until a.length()).mapNotNullTo(HashSet()) { a.optString(it).ifBlank { null } }
+            e.putStringSet("leagues", leagues)
         }
         take("big") { r ->
             val items = r.optJSONArray("items")
@@ -287,6 +313,18 @@ object Store {
         writeAtomic("teams.json", list.toJsonArray { it.toJson() }.toString())
         prefs().edit().putLong("catalogAt", catalogAt).apply()
     }
+
+    fun saveLeagueTeams(lists: Map<String, List<Team>>) {
+        leagueTeams = leagueTeams + lists.filterValues { it.isNotEmpty() }
+        val o = JSONObject()
+        leagueTeams.forEach { (slug, teams) -> o.put(slug, teams.toJsonArray { it.toJson() }) }
+        writeAtomic("league_teams.json", o.toString())
+    }
+
+    /** A league's teams: ESPN's list, else whoever plays in it in the fixtures we have. Sorted by name. */
+    fun teamsIn(slug: String): List<Team> =
+        (leagueTeams[slug] ?: matches.filter { it.comp == slug }.flatMap { listOf(it.home, it.away) })
+            .distinctBy { it.id.ifEmpty { it.key } }.sortedBy { Names.norm(it.name) }
 
     fun saveNationElo(ranks: Map<String, Int>) {
         nationRanks = ranks
@@ -348,12 +386,16 @@ object Store {
     fun seed(
         matches: List<Match> = emptyList(),
         follows: List<Follow> = emptyList(),
+        leagues: Set<String> = emptySet(),
+        leagueTeams: Map<String, List<Team>> = emptyMap(),
         catalog: List<Team> = emptyList(),
         settings: Settings = Settings(),
         sync: SyncState = SyncState(),
     ) {
         this.matches = matches
         this.follows = follows
+        this.leagues = leagues
+        this.leagueTeams = leagueTeams
         this.catalog = catalog
         this.settings = settings
         this.sync = sync

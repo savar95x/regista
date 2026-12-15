@@ -59,9 +59,11 @@ class Screenshots {
     private fun at(daysFromToday: Long, hour: Int, minute: Int = 0): Long =
         LocalDate.now().plusDays(daysFromToday).atTime(hour, minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
-    private fun seed() {
+    private fun seed(leagues: Set<String> = emptySet(), leagueTeams: Map<String, List<Team>> = emptyMap()) {
         Crests.offline = true
         Store.seed(
+            leagues = leagues,
+            leagueTeams = leagueTeams,
             matches = listOf(
                 Match("1", Comps.SERIE_A, "Serie A", at(0, 23, 0), como, inter, venue = "Stadio Giuseppe Sinigaglia"),
                 Match("2", Comps.UCL, "Champions League", at(1, 1, 30), liverpool, atletico, stage = "League phase", venue = "Anfield"),
@@ -143,6 +145,31 @@ class Screenshots {
     }
 
     @Test fun big() { seed(); shot("big_light", ThemeMode.LIGHT) { RegistaRoot(null, {}, preview = true, startTab = Tab.FOLLOWING, startBig = true, previewHealth = healthy) } }
+
+    private val laLiga = listOf(
+        real, barca, atletico, t("93", "Athletic Club"), t("102", "Real Betis"), t("243", "Sevilla"),
+        t("89", "Real Sociedad"), t("94", "Valencia"), t("97", "Villarreal"), t("85", "Celta Vigo"),
+    )
+
+    @Test fun followingLeagues() {
+        seed(leagues = setOf(Comps.EPL, Comps.SERIE_A))
+        shot("following_leagues_light", ThemeMode.LIGHT) { RegistaRoot(null, {}, preview = true, startTab = Tab.FOLLOWING, previewHealth = healthy) }
+    }
+
+    @Test fun upNextLeague() {
+        seed(leagues = setOf(Comps.EPL))
+        shot("upnext_league_dark", ThemeMode.DARK) { RegistaRoot(null, {}, preview = true, previewHealth = healthy) }
+    }
+
+    @Test fun leagues() {
+        seed(leagues = setOf(Comps.EPL), leagueTeams = mapOf(Comps.LALIGA to laLiga))
+        shot("leagues_dark", ThemeMode.DARK) { RegistaRoot(null, {}, preview = true, startTab = Tab.FOLLOWING, startSub = "leagues", previewHealth = healthy) }
+    }
+
+    @Test fun league() {
+        seed(leagueTeams = mapOf(Comps.LALIGA to laLiga))
+        shot("league_light", ThemeMode.LIGHT) { RegistaRoot(null, {}, preview = true, startTab = Tab.FOLLOWING, startSub = "leagues|league:esp.1", previewHealth = healthy) }
+    }
 
     @org.robolectric.annotation.Config(qualifiers = "w411dp-h2000dp-xxhdpi")
     @Test fun settingsBlack() { seed(); shot("settings_black_full", ThemeMode.DARK, black = true) { RegistaRoot(null, {}, preview = true, startTab = Tab.SETTINGS, previewHealth = healthy) } }

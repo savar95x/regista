@@ -76,11 +76,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-fun FollowingScreen(onSearch: () -> Unit, onBigSettings: () -> Unit) {
+fun FollowingScreen(onSearch: () -> Unit, onBigSettings: () -> Unit, onLeagues: () -> Unit, onLeague: (String) -> Unit) {
     val ctx = LocalContext.current
     var open by remember { mutableStateOf<Match?>(null) }
     // What each follow will remind you about next (the same list as Up next, so "big games only" shows big games).
-    val upNext = remember(Store.matches, Store.follows, Store.bigTeams, Store.settings, Store.eloRanks, Store.nationRanks) {
+    val upNext = remember(Store.matches, Store.follows, Store.leagues, Store.bigTeams, Store.settings, Store.eloRanks, Store.nationRanks) {
         Store.upNext().filter { it.first.kickoff > System.currentTimeMillis() - 150 * 60_000L }
     }
     open?.let { m -> MatchSheet(m, upNext.firstOrNull { it.first.id == m.id }?.second.orEmpty()) { open = null } }
@@ -114,6 +114,22 @@ fun FollowingScreen(onSearch: () -> Unit, onBigSettings: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
                     )
+                }
+            }
+            Group("Leagues") {
+                item {
+                    ListItem(
+                        modifier = Modifier.clickable(onClick = onLeagues),
+                        leadingContent = {
+                            RowIcon(Icons.Rounded.Add, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
+                        },
+                        headlineContent = { Text("Follow a league", color = MaterialTheme.colorScheme.primary) },
+                        supportingContent = { Text("Every match, or pick its teams") },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    )
+                }
+                Comps.clubLeagues.filter { it in Store.leagues }.forEach { slug ->
+                    item { LeagueRow(slug) { onLeague(slug) } }
                 }
             }
             Group("Big matches") {

@@ -1,12 +1,19 @@
 # Changelog
 
-## [0.7.1] - 2026-12-15
+## [0.8.1] - 2026-12-16
 - Following: each team shows its next match; tap the team to open it.
 - Unfollowing a team can be undone from the snackbar.
 - Match details: Follow either team with one tap, and Add to calendar (opens your calendar app, pre-filled).
 - Up next: tap the "Next reminder" line to open that match. The bell only appears on matches you've muted, so rows are calmer.
 - "Big games only" teams now read "Big game for Como" instead of "Como · big game".
 - If the first fetch fails, there's a Try again button instead of an endless spinner.
+
+## [0.8.0] - 2026-12-16
+- **Follow whole leagues**: Following → Follow a league lists the big five, Primeira Liga, Eredivisie, the Scottish
+  Premiership and the three European cups. The + on a league gives you reminders for every one of its matches.
+- **Pick teams from a league**: open a league to see all its teams and follow any of them with a tap, or turn on
+  "Every match" for the whole league.
+- Matches you get through a league say "Following LaLiga" in Up next and on the reminder.
 
 ## [0.7.0] - 2026-12-13
 - **Sign in with Google** (Settings → Sync): your follows, big teams, mutes and settings sync with

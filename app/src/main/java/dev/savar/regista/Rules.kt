@@ -8,6 +8,11 @@ sealed interface Reason {
         override val label get() = "Following ${team.short}"
     }
 
+    /** The match is in a league followed as a whole. */
+    data class League(val slug: String, val name: String) : Reason {
+        override val label get() = "Following $name"
+    }
+
     data class BigGame(val team: Team) : Reason {
         override val label get() = "Big game for ${team.short}"
     }
@@ -28,6 +33,7 @@ sealed interface Reason {
 /** Everything the rules need, gathered from [Store] (kept plain so it can be unit-tested). */
 data class RuleConfig(
     val follows: List<Follow> = emptyList(),
+    val leagues: Set<String> = emptySet(),
     val bigTeams: List<Team> = Rules.defaultBigTeams,
     val bigMatchesOn: Boolean = true,
     val derbiesOn: Boolean = true,
@@ -148,13 +154,16 @@ object Rules {
                 FollowMode.BIG -> if (isBig(opponent, cfg) || derby != null || knockout != null) out += Reason.BigGame(f.team)
             }
         }
+        if (m.comp in cfg.leagues && out.none { it is Reason.Following }) {
+            out.add(0, Reason.League(m.comp, Comps.shortName(m.comp, m.compName)))
+        }
         if (cfg.bigMatchesOn || out.isNotEmpty()) {
             if (derby != null) out += Reason.Derby(derby)
             if (knockout != null) out += Reason.Knockout(knockout)
             if (cfg.bigMatchesOn && bothBig && derby == null && knockout == null) out += Reason.BigMatch
         }
         // A derby or knockout alone only counts when big matches are on; with them off it's just a label.
-        if (!cfg.bigMatchesOn && out.none { it is Reason.Following || it is Reason.BigGame }) return emptyList()
+        if (!cfg.bigMatchesOn && out.none { it is Reason.Following || it is Reason.League || it is Reason.BigGame }) return emptyList()
         return out
     }
 
