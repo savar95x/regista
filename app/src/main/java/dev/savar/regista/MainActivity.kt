@@ -106,11 +106,16 @@ fun RegistaRoot(
     preview: Boolean = false,
     startTab: Tab = Tab.UP_NEXT,
     startBig: Boolean = false,
+    startSub: String? = null,
     previewHealth: Health? = null,
 ) {
     val ctx = LocalContext.current
     var tab by rememberSaveable { mutableStateOf(startTab) }
-    var bigPage by rememberSaveable { mutableStateOf(startBig) }
+    // Sub-pages of Following, as a back stack joined by "|": "big", "leagues", "league:eng.1".
+    var stack by rememberSaveable { mutableStateOf(startSub ?: if (startBig) "big" else "") }
+    val subPages = stack.split('|').filter { it.isNotEmpty() }
+    fun push(page: String) { stack = (subPages + page).joinToString("|") }
+    fun pop() { stack = subPages.dropLast(1).joinToString("|") }
     var search by remember { mutableStateOf<SearchPurpose?>(null) }
     var health by remember { mutableStateOf(previewHealth ?: readHealth(ctx)) }
     val prefs = remember { ctx.getSharedPreferences("ui", Context.MODE_PRIVATE) }
@@ -157,8 +162,9 @@ fun RegistaRoot(
             start(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
     }
 
-    BackHandler(enabled = bigPage) { bigPage = false }
-    BackHandler(enabled = !bigPage && tab != Tab.UP_NEXT) { tab = Tab.UP_NEXT }
+    val onSubPage = tab == Tab.FOLLOWING && subPages.isNotEmpty()
+    BackHandler(enabled = onSubPage) { pop() }
+    BackHandler(enabled = !onSubPage && tab != Tab.UP_NEXT) { tab = Tab.UP_NEXT }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
@@ -168,7 +174,7 @@ fun RegistaRoot(
                     NavigationBarItem(
                         selected = tab == t,
                         onClick = {
-                            if (tab == t && t == Tab.FOLLOWING) bigPage = false
+                            if (tab == t && t == Tab.FOLLOWING) stack = ""
                             tab = t
                         },
                         icon = { Icon(if (tab == t) t.selectedIcon else t.icon, contentDescription = null) },
@@ -179,7 +185,7 @@ fun RegistaRoot(
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            val page = if (tab == Tab.FOLLOWING && bigPage) "big" else tab.name
+            val page = if (onSubPage) subPages.last() else tab.name
             AnimatedContent(page, transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "tab") { p ->
                 when (p) {
                     Tab.UP_NEXT.name -> UpNextScreen(
@@ -198,10 +204,14 @@ fun RegistaRoot(
                     )
                     Tab.FOLLOWING.name -> FollowingScreen(
                         onSearch = { search = SearchPurpose.FOLLOW },
-                        onBigSettings = { bigPage = true },
+                        onBigSettings = { push("big") },
+                        onLeagues = { push("leagues") },
+                        onLeague = { push("league:$it") },
                     )
-                    "big" -> BigSettingsPage(onBack = { bigPage = false }, onAddBig = { search = SearchPurpose.BIG })
-                    else -> SettingsScreen(health, fixNotifications, fixExact, fixBattery)
+                    "big" -> BigSettingsPage(onBack = { pop() }, onAddBig = { search = SearchPurpose.BIG })
+                    "leagues" -> LeaguesPage(onBack = { pop() }, onOpen = { push("league:$it") })
+                    Tab.SETTINGS.name -> SettingsScreen(health, fixNotifications, fixExact, fixBattery)
+                    else -> LeaguePage(p.removePrefix("league:"), onBack = { pop() })
                 }
             }
         }

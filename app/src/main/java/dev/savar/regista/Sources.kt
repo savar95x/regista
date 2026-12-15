@@ -134,22 +134,24 @@ object Espn {
     }
 
     /** Teams for search: club league rosters plus national-team lists. */
-    suspend fun teams(): List<Team> = withContext(Dispatchers.IO) {
+    suspend fun teams(): List<Team> = teamLists().values.flatten().distinctBy { it.id }
+
+    /** Each list's teams by competition slug: [Comps.clubLeagues] then [Comps.nationLists]. Lists that fail are left out. */
+    suspend fun teamLists(): Map<String, List<Team>> = withContext(Dispatchers.IO) {
         val gate = Semaphore(4)
         val lists = coroutineScope {
             (Comps.clubLeagues.map { it to false } + Comps.nationLists.map { it to true }).map { (slug, nation) ->
-                async {
-                    gate.withPermit {
-                        runCatching {
-                            val root = JSONObject(Http.get("$BASE/$slug/teams?limit=500"))
-                            val leagues = root.optJSONArray("sports")?.optJSONObject(0)?.optJSONArray("leagues")
-                            leagues?.optJSONObject(0)?.optJSONArray("teams").mapObjects { team(it.optJSONObject("team"), nation) }
-                        }.getOrDefault(emptyList())
-                    }
-                }
+                async { gate.withPermit { slug to runCatching { leagueTeams(slug, nation) }.getOrDefault(emptyList()) } }
             }.awaitAll()
         }
-        lists.flatten().distinctBy { it.id }
+        lists.filter { it.second.isNotEmpty() }.toMap()
+    }
+
+    /** One competition's teams. Throws if ESPN doesn't answer. */
+    suspend fun leagueTeams(slug: String, nation: Boolean = Comps.isInternational(slug)): List<Team> = withContext(Dispatchers.IO) {
+        val root = JSONObject(Http.get("$BASE/$slug/teams?limit=500"))
+        val leagues = root.optJSONArray("sports")?.optJSONObject(0)?.optJSONArray("leagues")
+        leagues?.optJSONObject(0)?.optJSONArray("teams").mapObjects { team(it.optJSONObject("team"), nation) }
     }
 
     /** Player search. ESPN's search endpoint isn't documented, so this is best-effort and never throws. */

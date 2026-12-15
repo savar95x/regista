@@ -204,7 +204,8 @@ private fun MatchRow(m: Match, reasons: List<Reason>, now: Long, muted: Boolean,
             TeamLine(m.home)
             TeamLine(m.away)
             Text(
-                listOfNotNull(m.compName, reasons.firstOrNull()?.label).joinToString("  ·  "),
+                // A followed league already says the competition: "Following LaLiga", not "LaLiga · Following LaLiga".
+                listOfNotNull(m.compName.takeUnless { reasons.firstOrNull() is Reason.League }, reasons.firstOrNull()?.label).joinToString("  ·  "),
                 style = MaterialTheme.typography.labelMedium,
                 color = scheme.onSurfaceVariant,
                 maxLines = 1,

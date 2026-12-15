@@ -76,7 +76,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-fun FollowingScreen(onSearch: () -> Unit, onBigSettings: () -> Unit) {
+fun FollowingScreen(onSearch: () -> Unit, onBigSettings: () -> Unit, onLeagues: () -> Unit, onLeague: (String) -> Unit) {
     val ctx = LocalContext.current
     Page("Following") { pad ->
     Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
@@ -105,6 +105,22 @@ fun FollowingScreen(onSearch: () -> Unit, onBigSettings: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
                     )
+                }
+            }
+            Group("Leagues") {
+                item {
+                    ListItem(
+                        modifier = Modifier.clickable(onClick = onLeagues),
+                        leadingContent = {
+                            RowIcon(Icons.Rounded.Add, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
+                        },
+                        headlineContent = { Text("Follow a league", color = MaterialTheme.colorScheme.primary) },
+                        supportingContent = { Text("Every match, or pick its teams") },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    )
+                }
+                Comps.clubLeagues.filter { it in Store.leagues }.forEach { slug ->
+                    item { LeagueRow(slug) { onLeague(slug) } }
                 }
             }
             Group("Big matches") {
