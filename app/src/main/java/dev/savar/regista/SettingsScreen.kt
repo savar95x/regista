@@ -27,6 +27,12 @@ import dev.savar.kit.TypefaceContent
 import dev.savar.kit.UpdateRow
 
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Language
 import android.graphics.Typeface
 import android.provider.Settings as AndroidSettings
 import androidx.compose.foundation.clickable
@@ -139,6 +145,20 @@ fun SettingsScreen(
     var aheadDialog by remember { mutableStateOf(false) }
     var iconSheet by remember { mutableStateOf(false) }
     var appIcon by remember { mutableStateOf(AppIcon.current(ctx)) }
+    var driveMessage by remember { mutableStateOf<String?>(null) }
+    var driveDialog by remember { mutableStateOf(false) }
+    val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
+        scope.launch { driveMessage = (Drive.connected(ctx, res.data) as? Drive.Step.Failed)?.message }
+    }
+    fun connectDrive() {
+        scope.launch {
+            when (val step = Drive.connect(ctx)) {
+                is Drive.Step.Consent -> consent.launch(IntentSenderRequest.Builder(step.intent.intentSender).build())
+                is Drive.Step.Failed -> driveMessage = step.message
+                Drive.Step.Done -> driveMessage = null
+            }
+        }
+    }
 
     AnimatedContent(
         targetState = page,
@@ -169,6 +189,28 @@ fun SettingsScreen(
         null -> Page("Settings") { pad ->
     Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            Group("Sync") {
+                item {
+                    val summary = when {
+                        !Drive.on -> driveMessage ?: "Keep your teams and settings in step with the website"
+                        Drive.needsConsent -> "Google sign-in expired: tap to reconnect"
+                        Drive.busy -> "Syncing…"
+                        Drive.error != null -> Drive.error!!
+                        else -> "${Drive.email} · synced ${Fmt.ago(Drive.lastSync)}"
+                    }
+                    NavRow(
+                        if (Drive.on && Drive.error == null && !Drive.needsConsent) Icons.Rounded.Cloud else Icons.Rounded.CloudOff,
+                        if (Drive.on) "Google account" else "Sign in with Google",
+                        summary,
+                    ) { if (!Drive.on || Drive.needsConsent) connectDrive() else driveDialog = true }
+                }
+                item {
+                    NavRow(Icons.Rounded.Language, "Regista on the web", "apps.savar.is-a.dev/regista-web") {
+                        openUrl(ctx, "https://apps.savar.is-a.dev/regista-web/")
+                    }
+                }
+            }
+
             Group("Reminders") {
                 item {
                     SwitchRow("A day before", s.leadDay, icon = Icons.Rounded.Today) { on -> Store.updateSettings(ctx) { it.copy(leadDay = on) } }
@@ -264,6 +306,22 @@ fun SettingsScreen(
     }
     }
 
+    if (driveDialog) {
+        AlertDialog(
+            onDismissRequest = { driveDialog = false },
+            title = { Text("Google account") },
+            text = {
+                Text(
+                    "${Drive.email}\n\nYour follows, big teams, mutes and settings sync through one small file " +
+                        "(${maxOf(1L, Drive.size / 1024)} KB) in a hidden app folder of your Google Drive, shared with the website. " +
+                        "Fixtures are never uploaded.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = { TextButton(onClick = { driveDialog = false; Drive.syncSoon(ctx) }) { Text("Sync now") } },
+            dismissButton = { TextButton(onClick = { driveDialog = false; Drive.disconnect(ctx) }) { Text("Stop syncing") } },
+        )
+    }
     if (confirmReset) {
         AlertDialog(
             onDismissRequest = { confirmReset = false },

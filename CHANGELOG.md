@@ -1,12 +1,18 @@
 # Changelog
 
-## [0.6.2] - 2026-12-13
+## [0.7.1] - 2026-12-15
 - Following: each team shows its next match; tap the team to open it.
 - Unfollowing a team can be undone from the snackbar.
 - Match details: Follow either team with one tap, and Add to calendar (opens your calendar app, pre-filled).
 - Up next: tap the "Next reminder" line to open that match. The bell only appears on matches you've muted, so rows are calmer.
 - "Big games only" teams now read "Big game for Como" instead of "Como · big game".
 - If the first fetch fails, there's a Try again button instead of an endless spinner.
+
+## [0.7.0] - 2026-12-13
+- **Sign in with Google** (Settings → Sync): your follows, big teams, mutes and settings sync with
+  **Regista on the web** (apps.savar.is-a.dev/regista-web), through one small file (a few KB) in a hidden app
+  folder of your own Google Drive. Fixtures are never uploaded.
+- Fixtures load again: ESPN stopped answering date-range requests, so Regista now asks for whole months.
 
 ## [0.6.1] - 2026-11-26
 - Text is back to Material 3's standard styles (sizes, weights and spacing as Google ships them), in all four of your apps.
