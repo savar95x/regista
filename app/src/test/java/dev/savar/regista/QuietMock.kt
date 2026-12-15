@@ -151,7 +151,7 @@ private fun TimelineUpNext() {
         Text("Now", style = MaterialTheme.typography.labelMedium, color = Q.muted, modifier = Modifier.offset(x = 56.dp, y = top - 9.dp))
         ms.forEachIndexed { i, m ->
             val next = i == 0
-            Column(Modifier.offset(x = 60.dp, y = top + ys[i].dp - 22.dp).padding(end = 24.dp)) {
+            Column(Modifier.offset(y = top + ys[i].dp - 22.dp).padding(start = 60.dp, end = 24.dp)) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(m.time, fontSize = 28.sp, fontWeight = FontWeight.Light, color = if (next) Q.text else Q.text.copy(alpha = 0.85f))
                     Spacer(Modifier.width(10.dp))
@@ -206,7 +206,7 @@ private fun TimelineSheet() {
 @Composable
 private fun ReminderLine() {
     // positions along the line (0..1), roughly log-scaled
-    val stops = listOf(Triple(0.0f, "1 day", "passed"), Triple(0.58f, "1 hour", "12:30 AM"), Triple(0.86f, "5 min", "1:25 AM"), Triple(1f, "Kickoff", "1:30 AM"))
+    val stops = listOf(Triple(0.0f, "1 day", "passed"), Triple(0.58f, "1 hour", "12:30 AM"), Triple(0.84f, "5 min", "1:25 AM"), Triple(1f, "Kickoff", "1:30 AM"))
     val now = 0.36f
     BoxWithConstraints(Modifier.fillMaxWidth().height(64.dp)) {
         val w = maxWidth
@@ -226,8 +226,10 @@ private fun ReminderLine() {
             drawCircle(Q.text, 3.dp.toPx(), Offset(size.width * now, y))
         }
         Text("now", style = MaterialTheme.typography.labelSmall, color = Q.muted, modifier = Modifier.offset(x = w * now - 9.dp, y = (-14).dp))
-        stops.forEachIndexed { i, (p, a, b) ->
-            val x = (w * p - 24.dp).coerceIn(0.dp, w - 56.dp)
+        Text("Kickoff 1:30", style = MaterialTheme.typography.labelSmall, color = Q.text,
+            modifier = Modifier.align(Alignment.TopEnd).offset(y = (-14).dp))
+        stops.dropLast(1).forEachIndexed { i, (p, a, b) ->
+            val x = (w * p - 20.dp).coerceIn(0.dp, w - 56.dp)
             Column(Modifier.offset(x = if (i == 0) 0.dp else x, y = 24.dp)) {
                 Text(a, style = MaterialTheme.typography.labelMedium, color = if (i == 0) Q.muted else Q.text)
                 Text(b, style = MaterialTheme.typography.labelSmall, color = Q.muted)
@@ -334,7 +336,7 @@ private fun DialSheet() {
             Box(Modifier.size(32.dp, 4.dp).clip(CircleShape).background(Q.faint))
             Spacer(Modifier.height(20.dp))
             Text("Champions League · League phase", style = MaterialTheme.typography.labelLarge, color = Q.muted)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(16.dp))
             Box(contentAlignment = Alignment.Center) {
                 Dial(7.6f, 236.dp) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -342,8 +344,6 @@ private fun DialSheet() {
                         Text("AM, Wednesday", style = MaterialTheme.typography.labelMedium, color = Q.muted)
                     }
                 }
-                Text("1 h", style = MaterialTheme.typography.labelSmall, color = Q.muted, modifier = Modifier.offset(x = (-44).dp, y = (-120).dp))
-                Text("5 min", style = MaterialTheme.typography.labelSmall, color = Q.muted, modifier = Modifier.offset(x = 6.dp, y = (-126).dp))
             }
             Spacer(Modifier.height(4.dp))
             Teams(m, crest = 24.dp, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Light))
@@ -353,7 +353,7 @@ private fun DialSheet() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Remind me about this match", style = MaterialTheme.typography.bodyLarge, color = Q.text)
-                    Text("12:30 AM and 1:25 AM · the day-before one has passed", style = MaterialTheme.typography.bodySmall, color = Q.muted)
+                    Text("At 12:30 and 1:25 AM, the two marks on the ring", style = MaterialTheme.typography.bodySmall, color = Q.muted)
                 }
                 Switch(true, {}, colors = SwitchDefaults.colors(checkedTrackColor = Q.text, checkedThumbColor = Q.bg, checkedIconColor = Q.bg))
             }
