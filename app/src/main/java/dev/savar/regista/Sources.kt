@@ -94,16 +94,29 @@ object Espn {
         }
     }
 
+    /**
+     * Months (yyyyMM) touching [fromDay]..[toDay]. Since December 2026 ESPN answers a date range
+     * (`dates=20261213-20261227`) with 400, but still answers single days and whole months.
+     */
+    internal fun months(fromDay: LocalDate, toDay: LocalDate): List<String> {
+        val out = ArrayList<String>()
+        var m = fromDay.withDayOfMonth(1)
+        while (!m.isAfter(toDay)) {
+            out += "%04d%02d".format(m.year, m.monthValue)
+            m = m.plusMonths(1)
+        }
+        return out
+    }
+
     suspend fun matches(fromDay: LocalDate, toDay: LocalDate): List<Match> = withContext(Dispatchers.IO) {
-        val range = "${fromDay.format(DAY)}-${toDay.format(DAY)}"
         val gate = Semaphore(4)
         var coreOk = 0
         val results = coroutineScope {
-            Comps.all.map { c ->
+            Comps.all.flatMap { c -> months(fromDay, toDay).map { c to it } }.map { (c, month) ->
                 async {
                     gate.withPermit {
                         try {
-                            val list = parseScoreboard(c.slug, Http.get("$BASE/${c.slug}/scoreboard?dates=$range&limit=500"))
+                            val list = parseScoreboard(c.slug, Http.get("$BASE/${c.slug}/scoreboard?dates=$month&limit=500"))
                             if (c.core) synchronized(this@Espn) { coreOk++ }
                             list
                         } catch (e: Exception) {
@@ -115,7 +128,9 @@ object Espn {
         }
         // If even the big leagues didn't answer, ESPN is down or has changed: let the caller fall back.
         if (coreOk == 0) throw SourceException("ESPN didn't answer")
-        results.flatten().distinctBy { it.id }
+        val lo = fromDay.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val hi = toDay.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        results.flatten().distinctBy { it.id }.filter { it.kickoff in lo until hi }
     }
 
     /** Teams for search: club league rosters plus national-team lists. */

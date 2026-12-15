@@ -41,6 +41,7 @@ object Sync {
     /** Fire-and-forget sync if the cache is older than [maxAgeMs]. */
     fun syncIfStale(ctx: Context, maxAgeMs: Long = 3_600_000L) {
         Store.load(ctx)
+        Drive.syncIfStale(ctx)
         if (System.currentTimeMillis() - Store.sync.at < maxAgeMs && Store.matches.isNotEmpty()) return
         scope.launch { run(ctx) }
     }
@@ -116,6 +117,7 @@ class SyncJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         scope.launch {
             val err = Sync.run(applicationContext)
+            Drive.run(applicationContext)
             jobFinished(params, err != null && Store.matches.isEmpty())
         }
         return true

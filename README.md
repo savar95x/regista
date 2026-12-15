@@ -43,6 +43,12 @@ Fixtures come from ESPN's public API (no key): the big five leagues, Champions/E
 friendlies and qualifiers. If ESPN stops answering, Regista falls back to
 [football-data.org](https://www.football-data.org) once you add a free token in Settings.
 
+## On the web
+
+**[apps.savar.is-a.dev/regista-web](https://apps.savar.is-a.dev/regista-web/)**: Up next, Following and the big-match
+rules in a browser. Everything is kept in the browser; sign in with Google to sync your teams and settings with the
+app (one small file in your own Drive's hidden app folder). Add matches to your calendar from there.
+
 ## Install
 
 Download `Regista-x.y.z.apk` from the [latest release](../../releases/latest) and open it on your phone. For
