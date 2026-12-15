@@ -245,7 +245,7 @@ function upNext(main) {
 
 function footer(main) {
   const src = s.sync.source ? `Fixtures from ${s.sync.source}, updated ${ago(s.sync.at)}` : '';
-  main.append(h('div', { class: 'footer-note' }, src, src ? ' · ' : '', h('kbd', {}, 'R'), ' to update'));
+  main.append(h('div', { class: 'footer-note' }, src, h('span', { class: 'keys' }, src ? ' · ' : '', h('kbd', {}, 'R'), ' to update')));
 }
 
 function matchRow({ match: m, reasons }, isMuted) {
@@ -561,7 +561,7 @@ function settings(main) {
       h('div', { class: 'body' }, h('div', { class: 'title' }, 'Regista for Android'), h('div', { class: 'desc' }, 'Reminders a day, an hour and 5 minutes before kick-off'))),
     h('a', { class: 'item click', href: 'https://github.com/savar95x/regista/tree/main/web', target: '_blank', rel: 'noopener', style: { color: 'inherit', textDecoration: 'none' } }, h('div', { class: 'ic' }, icon('code')),
       h('div', { class: 'body' }, h('div', { class: 'title' }, 'Source code'), h('div', { class: 'desc' }, 'Fixtures from ESPN and football-data.org, ratings from Club Elo and eloratings.net'))),
-    h('div', { class: 'item' }, h('div', { class: 'ic' }, icon('info')), h('div', { class: 'body' }, h('div', { class: 'title' }, 'Keyboard'),
+    h('div', { class: 'item keys' }, h('div', { class: 'ic' }, icon('info')), h('div', { class: 'body' }, h('div', { class: 'title' }, 'Keyboard'),
       h('div', { class: 'desc' }, h('kbd', {}, '1'), ' ', h('kbd', {}, '2'), ' ', h('kbd', {}, '3'), ' pages · ', h('kbd', {}, '/'), ' find a team · ', h('kbd', {}, 'R'), ' update')))));
 }
 
