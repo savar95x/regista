@@ -360,7 +360,7 @@ private fun LineupsSection(m: Match, all: List<MatchEvent>) {
 private fun Pitch(starters: List<Player>, events: List<MatchEvent>) {
     val scheme = MaterialTheme.colorScheme
     val rows = remember(starters) { TeamSheets.rows(starters).reversed() }
-    val line = scheme.outlineVariant
+    val line = scheme.outlineVariant.copy(alpha = 0.55f)
     val stripe = scheme.onSurface.copy(alpha = 0.025f)
     // Each disc pops in, a row at a time from the goalkeeper up, when the sheet first shows.
     val shown = remember(starters) { Animatable(0f) }
@@ -379,15 +379,15 @@ private fun Pitch(starters: List<Player>, events: List<MatchEvent>) {
                 val r = w * 0.16f
                 drawArc(line, 0f, 180f, false, Offset(w / 2 - r, pad - r), Size(r * 2, r * 2), style = stroke)
                 val boxW = w * 0.62f
-                val boxH = h * 0.2f
+                val boxH = h * 0.15f
                 drawRect(line, Offset((w - boxW) / 2, h - pad - boxH), Size(boxW, boxH), style = stroke)
                 val sixW = w * 0.28f
-                val sixH = h * 0.07f
+                val sixH = h * 0.05f
                 drawRect(line, Offset((w - sixW) / 2, h - pad - sixH), Size(sixW, sixH), style = stroke)
-                val spot = Offset(w / 2, h - pad - boxH * 0.66f)
+                val spot = Offset(w / 2, h - pad - boxH * 0.7f)
                 drawCircle(line, 2.dp.toPx(), spot)
-                val arc = w * 0.13f
-                drawArc(line, 200f, 140f, false, Offset(spot.x - arc, spot.y - arc), Size(arc * 2, arc * 2), style = stroke)
+                val arc = w * 0.1f
+                drawArc(line, 218f, 104f, false, Offset(spot.x - arc, spot.y - arc), Size(arc * 2, arc * 2), style = stroke)
             }
             Column(
                 Modifier.matchParentSize().padding(top = 28.dp, bottom = 12.dp),
@@ -457,7 +457,8 @@ private fun PitchPlayer(p: Player, mine: List<MatchEvent>, modifier: Modifier) {
             p.surname,
             style = MaterialTheme.typography.labelMedium,
             color = scheme.onSurface,
-            maxLines = 1,
+            // A long double-barrelled name ("Alexander-Arnold") breaks at its hyphen rather than losing its end.
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 2.dp),

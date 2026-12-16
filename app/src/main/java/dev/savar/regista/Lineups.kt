@@ -23,8 +23,8 @@ data class Player(
 ) {
     /** The name under a player on the pitch: the surname, particles kept ("van Dijk"), or a one-word name. */
     val surname: String get() {
-        val s = short.substringAfter(". ", "").ifBlank { null }
-        if (s != null) return s
+        // ESPN shortens "Virgil van Dijk" to "V. van Dijk" but leaves "Vinícius Júnior" whole.
+        if (short.isNotBlank()) return short.substringAfter(". ", short)
         val parts = name.trim().split(' ').filter { it.isNotBlank() }
         if (parts.size <= 1) return name
         val particles = setOf("van", "von", "de", "der", "den", "da", "di", "dos", "das", "del", "la", "le", "ten", "ter", "al", "el", "bin")
