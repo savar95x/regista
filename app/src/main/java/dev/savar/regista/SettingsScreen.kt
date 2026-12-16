@@ -22,8 +22,10 @@ import dev.savar.kit.FontRow
 import dev.savar.kit.FontSample
 import dev.savar.kit.FontSettings
 import dev.savar.kit.KitNavRow
+import dev.savar.kit.KitPad
+import dev.savar.kit.KitIconTitle
+import dev.savar.kit.KitSegmented
 import dev.savar.kit.PureBlackRow
-import dev.savar.kit.ThemeRow
 import dev.savar.kit.TypefaceContent
 import dev.savar.kit.UpdateRow
 
@@ -238,7 +240,14 @@ fun SettingsScreen(
             }
 
             Group("Look") {
-                item { ThemeRow(ThemePrefs.mode.ordinal) { ThemePrefs.setMode(ctx, ThemeMode.entries[it]) } }
+                // The kit's ThemeRow, but "Auto" instead of "System" (owner, Dec 2026; the kit row is shared, so it's built here).
+                item {
+                    KitPad {
+                        KitIconTitle(Icons.Rounded.DarkMode, "Theme")
+                        Spacer(Modifier.height(12.dp))
+                        KitSegmented(ThemeMode.entries, ThemePrefs.mode, { it.label }) { ThemePrefs.setMode(ctx, it) }
+                    }
+                }
                 item { PureBlackRow(ThemePrefs.pureBlack, enabled = isAppDark()) { ThemePrefs.setPureBlack(ctx, it) } }
                 item {
                     FontRow(AppFont.settings) { page = SettingsPage.FONT }

@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.9.3] - 2026-12-16
+- Settings → Theme: the first option is now called Auto (it follows your phone's light or dark mode).
+
 ## [0.9.2] - 2026-12-16
 - Settings looks calmer: Reminders come first, then Reliability, Look, Sync, Data and About.
 - Reliability is one "Reminders arrive on time" row when everything's fine; when something isn't, only that shows, ready to fix.

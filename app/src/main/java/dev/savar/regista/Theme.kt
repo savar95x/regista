@@ -30,7 +30,7 @@ import dev.savar.kit.AppFont
 import dev.savar.kit.kitTypography
 import dev.savar.kit.pureBlack
 
-enum class ThemeMode(val label: String) { SYSTEM("System"), LIGHT("Light"), DARK("Dark") }
+enum class ThemeMode(val label: String) { SYSTEM("Auto"), LIGHT("Light"), DARK("Dark") }
 
 /** App theme preferences (prefs `ui`), observable so the theme switches immediately. */
 object ThemePrefs {
