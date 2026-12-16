@@ -1,12 +1,15 @@
 # Changelog
 
-## [0.9.5] - 2026-12-16
+## [0.9.6] - 2026-12-16
 - Following: each team shows its next match; tap the team to open it.
 - Unfollowing a team can be undone from the snackbar.
 - Match details: Follow either team with one tap, and Add to calendar (opens your calendar app, pre-filled).
 - Up next: tap the "Next reminder" line to open that match. The bell only appears on matches you've muted, so rows are calmer.
 - "Big games only" teams now read "Big game for Como" instead of "Como · big game".
 - If the first fetch fails, there's a Try again button instead of an endless spinner.
+
+## [0.9.5] - 2026-12-16
+- Settings → Look → Try a font: a short list to try out (Barlow, Geist, DM Sans, Archivo, Inter, Manrope, Space Grotesk, Outfit, or the system default), each shown in itself; tap one and the whole app switches to it. This is temporary, until one font is picked for good.
 
 ## [0.9.4] - 2026-12-16
 - Settings → Reminders: one plain "Remind me" row that says when you'll be reminded (for example "1 day, 1 hour and 5 min before kick-off"); tap it to tick A day before, An hour before or 5 minutes before.
