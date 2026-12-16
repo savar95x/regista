@@ -23,6 +23,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -214,7 +216,21 @@ fun RegistaRoot(
                 onSubPage -> subPages.last()
                 else -> tab.name
             }
-            AnimatedContent(page, transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "tab") { p ->
+            AnimatedContent(
+                page,
+                transitionSpec = {
+                    val into = targetState.startsWith("match:")
+                    val back = initialState.startsWith("match:") && !into
+                    when {
+                        // The match page slides in from the right over the list, and back out to the right.
+                        into -> (slideInHorizontally(tween(300)) { it } + fadeIn(tween(150))) togetherWith fadeOut(tween(300))
+                        back -> (fadeIn(tween(220)) togetherWith (slideOutHorizontally(tween(260)) { it } + fadeOut(tween(260))))
+                            .apply { targetContentZIndex = -1f }
+                        else -> fadeIn(tween(180)) togetherWith fadeOut(tween(120))
+                    }
+                },
+                label = "tab",
+            ) { p ->
                 pageStates.SaveableStateProvider(p) {
                 when (p) {
                     Tab.UP_NEXT.name -> UpNextScreen(

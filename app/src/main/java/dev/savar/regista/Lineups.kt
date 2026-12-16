@@ -25,7 +25,8 @@ data class Lineups(val home: Lineup, val away: Lineup)
 /**
  * Team sheets from ESPN's match summary (`…/{competition}/summary?event={id}`), fetched when a match page opens
  * and kept in memory for the session. ESPN lists them once they're announced (about an hour before kick-off) and
- * keeps them after the match. football-data.org's free tier has none, so its matches ("fd:" ids) never ask.
+ * keeps them after the match. football-data.org's free tier has none, so its matches ("fd:" ids) are looked up
+ * on ESPN by date and teams first.
  */
 object TeamSheets {
     private const val BASE = "https://site.api.espn.com/apis/site/v2/sports/soccer"
@@ -44,7 +45,14 @@ object TeamSheets {
     /** Screenshots: never touch the network. */
     @Volatile var offline = false
 
-    fun available(m: Match) = !m.id.startsWith("fd:")
+    /**
+     * Goals and red cards found on opening a match whose synced copy has none: a result synced before scorers
+     * were kept, or a football-data.org match (looked up on ESPN by date and teams). By match id.
+     */
+    val events = mutableStateMapOf<String, List<MatchEvent>>()
+
+    /** ESPN covers the competition: every ESPN match, and football-data.org matches in a competition ESPN has. */
+    fun available(m: Match) = !m.comp.startsWith("fd.")
 
     suspend fun load(m: Match, force: Boolean = false) {
         if (!available(m) || offline) return
@@ -52,10 +60,41 @@ object TeamSheets {
         // Keep what we have, unless it's an empty answer for a match that hasn't started (sheets come out later).
         if (!force && (now is State.Ready || now is State.Loading || (now == State.None && m.status == Status.FINISHED))) return
         if (now !is State.Ready) state[m.id] = State.Loading
-        state[m.id] = withContext(Dispatchers.IO) {
-            runCatching { parse(Http.get("$BASE/${m.comp}/summary?event=${m.id}")) }
-                .fold({ it?.let { l -> State.Ready(l) } ?: State.None }, { State.Failed })
+        val (found, sheets) = withContext(Dispatchers.IO) {
+            runCatching {
+                val fd = m.id.startsWith("fd:")
+                // A football-data.org match needs its ESPN twin for an id; a finished ESPN match with no scorers
+                // stored gets them from the same scoreboard.
+                val twin = when {
+                    fd -> find(m)
+                    m.status == Status.FINISHED && m.events.isEmpty() -> runCatching { find(m) }.getOrNull()
+                    else -> null
+                }
+                val espnId = if (fd) twin?.id else m.id
+                twin to (espnId?.let { parse(Http.get("$BASE/${m.comp}/summary?event=$it")) })
+            }.getOrNull()?.let { it.first to (it.second?.let { l -> State.Ready(l) } ?: State.None) } ?: (null to State.Failed)
         }
+        if (found != null && found.events.isNotEmpty() && m.events.isEmpty()) events[m.id] = found.events
+        state[m.id] = sheets
+    }
+
+    /** ESPN's copy of [m]: its scoreboard from the day before kick-off to the day after, matched by id or teams. */
+    private fun find(m: Match): Match? {
+        val day = java.time.Instant.ofEpochMilli(m.kickoff).atZone(java.time.ZoneOffset.UTC).toLocalDate()
+        val f = java.time.format.DateTimeFormatter.BASIC_ISO_DATE
+        // One day at a time (ESPN's days aren't UTC days); a day that fails is skipped, all three failing is a failure.
+        val days = (-1L..1L).map { day.plusDays(it).format(f) }
+            .map { d -> runCatching { Espn.parseScoreboard(m.comp, Http.get("$BASE/${m.comp}/scoreboard?dates=$d")) } }
+        if (days.all { it.isFailure }) throw days.first().exceptionOrNull()!!
+        return pick(m, days.flatMap { it.getOrDefault(emptyList()) })
+    }
+
+    /** Public for the unit tests. Same id, else kick-off within 6 hours and both teams (or failing that one) by name. */
+    fun pick(m: Match, list: List<Match>): Match? {
+        list.firstOrNull { it.id == m.id }?.let { return it }
+        val near = list.filter { kotlin.math.abs(it.kickoff - m.kickoff) < 6 * 3_600_000L }
+        return near.firstOrNull { it.home.key == m.home.key && it.away.key == m.away.key }
+            ?: near.singleOrNull { it.home.key == m.home.key || it.away.key == m.away.key }
     }
 
     /** Public for the unit tests. Null when either side has no starting eleven. */

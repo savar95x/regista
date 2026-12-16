@@ -66,6 +66,8 @@ fun MatchPage(id: String, onBack: () -> Unit) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis() } }
     if (m != null) LaunchedEffect(m.id) { TeamSheets.load(m) }
+    // Synced scorers, or those found on opening (older results, football-data.org matches).
+    val events = m?.events?.ifEmpty { TeamSheets.events[m.id].orEmpty() }.orEmpty()
     val title = m?.let { listOfNotNull(it.compName, it.stage.takeIf { s -> s.isNotBlank() }).joinToString(" · ") } ?: "Match"
 
     Page(title, onBack = onBack, large = false) { pad ->
@@ -82,10 +84,10 @@ fun MatchPage(id: String, onBack: () -> Unit) {
         val reasons = remember(m, Store.follows, Store.leagues, Store.bigTeams, Store.settings) { Rules.reasons(m, Store.config(), finished = m.hasScore) }
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(bottom = 32.dp)) {
             item(key = "hero") { Hero(m, now) }
-            if (m.events.isNotEmpty()) item(key = "events") { Events(m) }
+            if (events.isNotEmpty()) item(key = "events") { Events(events) }
             item(key = "about") { About(m, reasons) }
             if (!m.hasScore && m.status != Status.CANCELLED) item(key = "reminders") { RemindersGroup(m) }
-            if (TeamSheets.available(m)) item(key = "lineups") { LineupsSection(m) }
+            if (TeamSheets.available(m)) item(key = "lineups") { LineupsSection(m, events) }
         }
     }
 }
@@ -159,10 +161,10 @@ private fun FaceOffTeam(t: Team, won: Boolean?, modifier: Modifier) {
  * with red cards in between. Penalties say (pen), own goals (og).
  */
 @Composable
-private fun Events(m: Match) {
+private fun Events(events: List<MatchEvent>) {
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        m.events.forEach { e ->
+        events.forEach { e ->
             val text = buildString {
                 append(e.player.ifBlank { "Goal" })
                 when (e.kind) {
@@ -281,7 +283,7 @@ private fun ReminderLine(title: String, value: String, active: Boolean) {
 
 /** Both line-ups, one team at a time (a switch at the top), starting eleven then the bench. */
 @Composable
-private fun LineupsSection(m: Match) {
+private fun LineupsSection(m: Match, all: List<MatchEvent>) {
     val scope = rememberCoroutineScope()
     var homeSide by rememberSaveable(m.id) { mutableStateOf(true) }
     val state = TeamSheets.state[m.id] ?: TeamSheets.State.Loading
@@ -310,7 +312,7 @@ private fun LineupsSection(m: Match) {
                 }
                 Spacer(Modifier.height(12.dp))
                 val lineup = if (homeSide) state.lineups.home else state.lineups.away
-                val events = m.events.filter { it.home == homeSide }
+                val events = all.filter { it.home == homeSide }
                 PlayerList(lineup.starters, events)
                 if (lineup.bench.isNotEmpty()) {
                     Text(
