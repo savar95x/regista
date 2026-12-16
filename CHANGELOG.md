@@ -1,12 +1,17 @@
 # Changelog
 
-## [0.9.8] - 2026-12-16
+## [0.9.9] - 2026-12-16
 - Following: each team shows its next match; tap the team to open its match page.
 - Unfollowing a team can be undone from the snackbar.
 - Match page: Follow either team with one tap, and Add to calendar (opens your calendar app, pre-filled).
 - Up next: tap the "Next reminder" line to open that match.
 - "Big games only" teams now read "Big game for Como" instead of "Como · big game".
 - If the first fetch fails, there's a Try again button instead of an endless spinner.
+
+## [0.9.8] - 2026-12-16
+- Match cards are back to the earlier layout: time or score on the left, each team on its own line with its crest, the reason underneath and the bell on the right. Long names no longer shrink or cut short. Tapping a card still opens the match page.
+- The match page slides in from the right, and slides back out on Back.
+- Finished matches show who scored and the line-ups even when they came from football-data.org, or were synced before 0.9.6: the page looks the match up on ESPN when you open it.
 
 ## [0.9.7] - 2026-12-16
 - Settings → Look → Try a font: Barlow Condensed is in the list too, right under Barlow, to compare the two.

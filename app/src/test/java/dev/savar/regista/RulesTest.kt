@@ -192,6 +192,16 @@ class RulesTest {
         assertEquals(m, Match.fromJson(m.toJson())) // survives the cache
     }
 
+    @Test fun findsEspnTwinOfFootballDataMatch() {
+        val fd = m(t("fd:354", "Crystal Palace FC"), t("fd:66", "Manchester United FC"), id = "fd:1").copy(kickoff = 1_000_000_000L)
+        val espn = m(t("384", "Crystal Palace"), t("360", "Manchester United"), id = "740001").copy(kickoff = 1_000_000_000L)
+        val other = m(t("359", "Arsenal"), t("363", "Chelsea"), id = "740002").copy(kickoff = 1_000_000_000L)
+        val later = m(t("384", "Crystal Palace"), t("360", "Manchester United"), id = "740003").copy(kickoff = 1_000_000_000L + 30 * 86_400_000L)
+        assertEquals("740001", TeamSheets.pick(fd, listOf(other, later, espn))?.id)
+        assertNull(TeamSheets.pick(fd, listOf(other, later)))
+        assertEquals("740002", TeamSheets.pick(other, listOf(espn, other))?.id)
+    }
+
     @Test fun teamSheets() {
         fun p(name: String, n: String, pos: String, starter: Boolean, place: Int = 0, on: Boolean = false, off: Boolean = false) =
             """{"starter":$starter,"jersey":"$n","subbedIn":$on,"subbedOut":$off,"formationPlace":"$place",

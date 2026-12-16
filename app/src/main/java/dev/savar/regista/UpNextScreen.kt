@@ -72,9 +72,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import kotlinx.coroutines.delay
 
 /** System states that can stop reminders from arriving, re-read on every resume. */
@@ -189,33 +186,43 @@ private fun NextReminderLine(now: Long, onOpen: (String) -> Unit) {
     }
 }
 
-/**
- * A match card: one face-off line (home name and crest, kick-off time or final score in the middle, away crest
- * and name) over one quiet line saying why it's here. A muted match fades and says so; the others need no bell,
- * since everything on Up next reminds you.
- */
 @Composable
 internal fun MatchRow(m: Match, reasons: List<Reason>, now: Long, muted: Boolean, onClick: () -> Unit) {
+    val ctx = LocalContext.current
     val scheme = MaterialTheme.colorScheme
-    Column(
+    Row(
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 14.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
             .alpha(if (muted) 0.55f else 1f),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Side(m.home, home = true, won = m.won(home = true), modifier = Modifier.weight(1f))
-            Middle(m, now, Modifier.width(92.dp))
-            Side(m.away, home = false, won = m.won(home = false), modifier = Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (muted) {
-                Icon(Icons.Rounded.NotificationsOff, "Muted", tint = scheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
-                Spacer(Modifier.width(6.dp))
+        Column(Modifier.width(84.dp)) {
+            when {
+                m.hasScore -> {
+                    Text("FT", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(Fmt.time(ctx, m.kickoff), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                }
+                m.status == Status.LIVE || (m.kickoff <= now && m.status == Status.SCHEDULED) -> LivePill()
+                m.status == Status.POSTPONED -> Text("Postponed", style = MaterialTheme.typography.labelLarge, color = scheme.error)
+                m.timeTbd -> Text("TBD", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                else -> {
+                    Text(
+                        Fmt.time(ctx, m.kickoff),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        textDecoration = if (m.status == Status.POSTPONED) TextDecoration.LineThrough else null,
+                    )
+                    if (m.kickoff - now < 24 * 3_600_000L) {
+                        Text(Fmt.untilShort(m.kickoff, now), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                    }
+                }
             }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            TeamLine(m.home, if (m.hasScore) m.homeScore else null, m.homePens, won = m.won(home = true))
+            TeamLine(m.away, if (m.hasScore) m.awayScore else null, m.awayPens, won = m.won(home = false))
             Text(
                 // A followed league already says the competition: "Following LaLiga", not "LaLiga · Following LaLiga".
                 listOfNotNull(m.compName.takeUnless { reasons.firstOrNull() is Reason.League }, reasons.firstOrNull()?.label).joinToString("  ·  "),
@@ -225,56 +232,15 @@ internal fun MatchRow(m: Match, reasons: List<Reason>, now: Long, muted: Boolean
                 overflow = TextOverflow.Ellipsis,
             )
         }
-    }
-}
-
-/** One side of the face-off: name next to the crest, the crest on the inside, the winner in bold. */
-@Composable
-private fun Side(t: Team, home: Boolean, won: Boolean?, modifier: Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (home) Arrangement.End else Arrangement.Start) {
-        if (!home) { Crest(t, 26.dp); Spacer(Modifier.width(8.dp)) }
-        // One line, shrinking a little for long names ("Real Madrid", "Leverkusen") instead of wrapping.
-        BasicText(
-            t.short.ifBlank { t.name },
-            style = MaterialTheme.typography.bodyLarge.copy(
-                fontWeight = if (won == true) FontWeight.SemiBold else null,
-                color = if (won == false) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                textAlign = if (home) TextAlign.End else TextAlign.Start,
-            ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = MaterialTheme.typography.bodyLarge.fontSize, stepSize = 0.5.sp),
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        if (home) { Spacer(Modifier.width(8.dp)); Crest(t, 26.dp) }
-    }
-}
-
-/** The middle of a card: the score once it's over, otherwise the kick-off time (and how long until, today). */
-@Composable
-private fun Middle(m: Match, now: Long, modifier: Modifier) {
-    val ctx = LocalContext.current
-    val scheme = MaterialTheme.colorScheme
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        when {
-            m.hasScore -> {
-                Text("${m.homeScore} – ${m.awayScore}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                Text(
-                    if (m.homePens != null && m.awayPens != null) "${m.homePens}–${m.awayPens} pens" else "FT",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onSurfaceVariant,
-                )
-            }
-            m.status == Status.LIVE || (m.kickoff <= now && m.status == Status.SCHEDULED) -> LivePill()
-            m.status == Status.POSTPONED -> Text("Postponed", style = MaterialTheme.typography.labelLarge, color = scheme.error)
-            m.status == Status.CANCELLED -> Text("Called off", style = MaterialTheme.typography.labelLarge, color = scheme.error)
-            m.timeTbd -> Text("TBD", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            else -> {
-                Text(Fmt.time(ctx, m.kickoff), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                if (m.kickoff - now < 24 * 3_600_000L) {
-                    Text(Fmt.untilShort(m.kickoff, now), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
-                }
-            }
+        // A finished match has nothing left to remind you about, so its bell gives way to the score.
+        if (!m.hasScore) {
+            Spacer(Modifier.width(8.dp))
+            Icon(
+                if (muted) Icons.Rounded.NotificationsOff else Icons.Rounded.NotificationsActive,
+                contentDescription = if (muted) "Muted" else "Reminders on",
+                tint = if (muted) scheme.onSurfaceVariant else scheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }
@@ -285,6 +251,39 @@ internal fun Match.won(home: Boolean): Boolean? {
     val (a, b) = if (homeScore != awayScore) homeScore!! to awayScore!! else (homePens ?: return null) to (awayPens ?: return null)
     if (a == b) return null
     return if (home) a > b else b > a
+}
+
+@Composable
+private fun TeamLine(t: Team, score: Int? = null, pens: Int? = null, won: Boolean? = null) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Crest(t, 24.dp)
+        Spacer(Modifier.width(10.dp))
+        Text(
+            t.name,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = if (won == true) FontWeight.SemiBold else null,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (score != null) {
+            Spacer(Modifier.width(8.dp))
+            if (pens != null) Text(
+                "($pens)",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(end = 6.dp),
+            )
+            Text(
+                score.toString(),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = if (won == false) FontWeight.Normal else FontWeight.SemiBold,
+                color = if (won == false) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.End,
+                modifier = Modifier.widthIn(min = 20.dp),
+            )
+        }
+    }
 }
 
 /** A thin wavy line under the title while fixtures reload (Reload in the ⋮ menu, or on opening the app). */
