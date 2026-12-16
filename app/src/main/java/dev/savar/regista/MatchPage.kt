@@ -106,14 +106,14 @@ private fun Hero(m: Match, now: Long) {
         FaceOffTeam(m.home, m.won(home = true), Modifier.weight(1f))
         Column(Modifier.width(132.dp).padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             when {
-                m.hasScore -> Text("${m.homeScore} – ${m.awayScore}", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                m.hasScore -> Text("${m.homeScore} – ${m.awayScore}", style = MaterialTheme.typography.displaySmall, fontFamily = ScoreFont, fontWeight = FontWeight.Medium, maxLines = 1)
                 m.status == Status.LIVE || (m.kickoff <= now && m.status == Status.SCHEDULED) -> {
-                    Text(Fmt.time(ctx, m.kickoff), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+                    Text(Fmt.time(ctx, m.kickoff), style = MaterialTheme.typography.headlineMedium, fontFamily = ScoreFont, fontWeight = FontWeight.Medium)
                     Spacer(Modifier.height(4.dp))
                     LivePill()
                 }
-                m.timeTbd -> Text("TBD", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
-                else -> Text(Fmt.time(ctx, m.kickoff), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                m.timeTbd -> Text("TBD", style = MaterialTheme.typography.headlineMedium, fontFamily = ScoreFont, fontWeight = FontWeight.Medium)
+                else -> Text(Fmt.time(ctx, m.kickoff), style = MaterialTheme.typography.headlineMedium, fontFamily = ScoreFont, fontWeight = FontWeight.Medium, maxLines = 1)
             }
             if (m.hasScore && m.homePens != null && m.awayPens != null) Text(
                 "${m.homePens} – ${m.awayPens} on penalties",

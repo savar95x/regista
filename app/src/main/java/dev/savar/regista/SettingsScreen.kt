@@ -18,7 +18,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import dev.savar.kit.AppFont
 import dev.savar.kit.FontPageContent
-import dev.savar.kit.FontRow
 import dev.savar.kit.FontSample
 import dev.savar.kit.FontSettings
 import dev.savar.kit.KitNavRow
@@ -97,8 +96,6 @@ import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.AlertDialog
-import dev.savar.kit.googleFontFamily
-import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -125,16 +122,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 /** Sub-pages of Settings: the app font, and its typeface list. */
-/** Fonts to try (null = the app default), until one is chosen for good. */
-private val TRIAL_FONTS = listOf(null, "Barlow", "Barlow Condensed", "Geist", "DM Sans", "Archivo", "Inter", "Manrope", "Space Grotesk", "Outfit")
-
 private enum class SettingsPage(val depth: Int) { FONT(1), TYPEFACE(2) }
 
 /** Sample lines in the font preview. */
@@ -160,7 +153,6 @@ fun SettingsScreen(
     var tokenDialog by remember { mutableStateOf(false) }
     var aheadDialog by remember { mutableStateOf(false) }
     var leadDialog by remember { mutableStateOf(false) }
-    var fontTrial by remember { mutableStateOf(false) }
     var iconSheet by remember { mutableStateOf(false) }
     var appIcon by remember { mutableStateOf(AppIcon.current(ctx)) }
     var driveMessage by remember { mutableStateOf<String?>(null) }
@@ -264,11 +256,7 @@ fun SettingsScreen(
                 }
                 item { PureBlackRow(ThemePrefs.pureBlack, enabled = isAppDark()) { ThemePrefs.setPureBlack(ctx, it) } }
                 item {
-                    FontRow(AppFont.settings) { page = SettingsPage.FONT }
-                }
-                // Temporary: a short list of fonts to try, until one is picked for good.
-                item {
-                    KitNavRow("Try a font", AppFont.settings.font ?: "System default", Icons.Rounded.TextFields, onClick = { fontTrial = true })
+                    KitNavRow("Font", AppFont.settings.font?.takeUnless { it == "Barlow Condensed" } ?: "Barlow", Icons.Rounded.FontDownload, onClick = { page = SettingsPage.FONT })
                 }
                 item { AppIconRow(appIcon) { iconSheet = true } }
             }
@@ -376,38 +364,6 @@ fun SettingsScreen(
         )
     }
     if (iconSheet) AppIconSheet(appIcon, onPick = { AppIcon.set(ctx, it); appIcon = it }, onDismiss = { iconSheet = false })
-    if (fontTrial) {
-        AlertDialog(
-            onDismissRequest = { fontTrial = false },
-            title = { Text("Try a font") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    TRIAL_FONTS.forEach { name ->
-                        val family = name?.let { googleFontFamily(it) }
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = 60.dp)
-                                .selectable(selected = AppFont.settings.font == name, role = Role.RadioButton) {
-                                    AppFont.set(ctx, AppFont.settings.copy(font = name))
-                                },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = AppFont.settings.font == name, onClick = null)
-                            Spacer(Modifier.width(16.dp))
-                            Column {
-                                Text(name ?: "System default", style = MaterialTheme.typography.bodyLarge.copy(fontFamily = family ?: FontFamily.Default))
-                                Text(
-                                    "Arsenal 2–1 Chelsea · 20:30",
-                                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = family ?: FontFamily.Default),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { fontTrial = false }) { Text("Done") } },
-        )
-    }
     if (leadDialog) {
         AlertDialog(
             onDismissRequest = { leadDialog = false },

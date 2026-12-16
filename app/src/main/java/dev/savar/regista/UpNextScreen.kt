@@ -201,17 +201,18 @@ internal fun MatchRow(m: Match, reasons: List<Reason>, now: Long, muted: Boolean
         Column(Modifier.width(84.dp)) {
             when {
                 m.hasScore -> {
-                    Text("FT", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("FT", style = MaterialTheme.typography.titleMedium, fontFamily = ScoreFont, fontWeight = FontWeight.Medium)
                     Text(Fmt.time(ctx, m.kickoff), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
                 }
                 m.status == Status.LIVE || (m.kickoff <= now && m.status == Status.SCHEDULED) -> LivePill()
                 m.status == Status.POSTPONED -> Text("Postponed", style = MaterialTheme.typography.labelLarge, color = scheme.error)
-                m.timeTbd -> Text("TBD", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                m.timeTbd -> Text("TBD", style = MaterialTheme.typography.titleMedium, fontFamily = ScoreFont, fontWeight = FontWeight.Medium)
                 else -> {
                     Text(
                         Fmt.time(ctx, m.kickoff),
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = ScoreFont,
+                        fontWeight = FontWeight.Medium,
                         textDecoration = if (m.status == Status.POSTPONED) TextDecoration.LineThrough else null,
                     )
                     if (m.kickoff - now < 24 * 3_600_000L) {
@@ -277,7 +278,8 @@ private fun TeamLine(t: Team, score: Int? = null, pens: Int? = null, won: Boolea
             Text(
                 score.toString(),
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = if (won == false) FontWeight.Normal else FontWeight.SemiBold,
+                fontFamily = ScoreFont,
+                fontWeight = if (won == false) FontWeight.Light else FontWeight.Medium,
                 color = if (won == false) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.End,
                 modifier = Modifier.widthIn(min = 20.dp),
