@@ -118,7 +118,7 @@ class Screenshots {
             Player("Antoine Griezmann", "7", "FW", starter = false, cameOn = true),
             Player("Juan Musso", "1", "GK", starter = false),
         )
-        return Lineup(starters, bench)
+        return if (t == real) Lineup(starters, bench, color = "ffffff", alt = "00529f") else Lineup(starters, bench, color = "cb3524", alt = "272e61")
     }
 
     private fun shot(name: String, mode: ThemeMode, black: Boolean = false, content: @Composable () -> Unit) {

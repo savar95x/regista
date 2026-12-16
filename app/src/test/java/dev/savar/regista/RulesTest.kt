@@ -232,6 +232,12 @@ class RulesTest {
         assertEquals("Home Keeper", l.home.starters.first().name)
         assertEquals("Home Super Sub", l.home.bench.first().name) // came on, so first on the bench
         assertTrue(l.away.starters.first { it.name == "Away Ten" }.wentOff)
+        // Kit colours come from the box score's teams, by side.
+        val withBox = json.dropLast(1) + ""","boxscore":{"teams":[{"homeAway":"away","team":{"color":"da020e","alternateColor":"4169E1"}},
+            {"homeAway":"home","team":{"color":"0202fb","alternateColor":"000000"}}]}}"""
+        val k = assertNotNullAnd(TeamSheets.parse(withBox))
+        assertEquals("0202fb", k.home.color)
+        assertEquals("4169E1", k.away.alt)
         assertNull(TeamSheets.parse("""{"rosters":[]}"""))
         assertTrue(sameName("K. Havertz", "Kai Havertz"))
         assertTrue(!sameName("K. Havertz", "Kai Rice"))

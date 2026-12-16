@@ -257,9 +257,14 @@ internal fun MoreMenu(onSettings: () -> Unit, onReload: (() -> Unit)? = null) {
 }
 
 /** Searches the web (Google, on most phones) for a match: teams, then the day, so past games find their result. */
-/** A Google search for a player, with their team's name so a common name finds the footballer. */
-internal fun searchPlayer(ctx: Context, name: String, team: Team) {
-    val q = "$name ${team.name}"
+/**
+ * A Google search for a player in this match: their name, both teams and the date, which is what brings up
+ * Google's match card for them rather than a general page about the player.
+ */
+internal fun searchPlayer(ctx: Context, name: String, m: Match) {
+    val day = java.time.Instant.ofEpochMilli(m.kickoff).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        .format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", java.util.Locale.ENGLISH))
+    val q = "$name ${m.home.name} vs ${m.away.name} $day"
     val web = Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY, q).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     if (runCatching { ctx.startActivity(web) }.isFailure) {
         openUrl(ctx, "https://www.google.com/search?q=" + java.net.URLEncoder.encode(q, "UTF-8"))
