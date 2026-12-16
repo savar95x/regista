@@ -166,7 +166,7 @@ object Store {
         val minute = now / 60_000
         resultsCache?.let { (k, m, v) -> if (m == minute && k[0] === inputs[0] && k[1] === inputs[1]) return v }
         val since = now - RESULT_DAYS * 86_400_000L
-        return Rules.relevant(matches.filter { it.hasScore && it.kickoff in since..now }, cfg)
+        return Rules.relevant(matches.filter { it.hasScore && it.kickoff in since..now }, cfg, finished = true)
             .sortedWith(compareByDescending<Pair<Match, List<Reason>>> { Fmt.dayKey(it.first.kickoff) }.thenComparator { a, b -> Match.ORDER.compare(a.first, b.first) })
             .also { resultsCache = Triple(inputs, minute, it) }
     }

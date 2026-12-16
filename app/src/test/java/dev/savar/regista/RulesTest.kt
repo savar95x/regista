@@ -156,6 +156,12 @@ class RulesTest {
         assertTrue(list["1"]!!.hasScore)
         assertNull(list["2"]!!.homeScore) // not played: ESPN's 0-0 isn't a score
         assertEquals(4, list["3"]!!.homePens)
+        // Over: off Up next, on Results.
+        val real = t("86", "Real Madrid")
+        val done = m(real, atletico).copy(status = Status.FINISHED, homeScore = 1, awayScore = 0)
+        val c = RuleConfig(follows = listOf(Follow(real, FollowMode.ALL)), eloTopN = 0)
+        assertTrue(Rules.reasons(done, c).isEmpty())
+        assertTrue(Rules.reasons(done, c, finished = true).isNotEmpty())
         // Survives the cache.
         assertEquals(list["3"], Match.fromJson(list["3"]!!.toJson()))
     }

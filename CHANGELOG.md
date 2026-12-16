@@ -2,8 +2,7 @@
 
 ## [0.9.0] - 2026-12-16
 - **Results**: a new tab with the scores of last week's finished matches, the same ones Regista reminds you about
-  (penalty shoot-outs show the shoot-out score too). A match that ended in the last couple of hours shows its
-  score on Up next as well.
+  (penalty shoot-outs show the shoot-out score too). Once a match is over it moves from Up next to Results.
 - **Search on Google** in every match's sheet, to look a match up (teams and date).
 - **⋮ menu** at the top right: Reload and Settings. Settings left the bottom bar, and pull-to-refresh is gone.
 - Matches that kick off at the same time keep their order from one reload to the next.
