@@ -181,14 +181,14 @@ internal fun MatchRow(m: Match, reasons: List<Reason>, now: Long, muted: Boolean
             .alpha(if (muted) 0.55f else 1f),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.width(84.dp)) {
+        Column(Modifier.width(62.dp)) {
             when {
                 m.hasScore -> {
                     Text("FT", style = MaterialTheme.typography.titleMedium, fontFamily = ScoreFont, fontWeight = FontWeight.Medium)
                     Text(Fmt.time(ctx, m.kickoff), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
                 }
                 m.status == Status.LIVE || (m.kickoff <= now && m.status == Status.SCHEDULED) -> LivePill()
-                m.status == Status.POSTPONED -> Text("Postponed", style = MaterialTheme.typography.labelLarge, color = scheme.error)
+                m.status == Status.POSTPONED -> Text("Postponed", style = MaterialTheme.typography.labelMedium, color = scheme.error)
                 m.timeTbd -> Text("TBD", style = MaterialTheme.typography.titleMedium, fontFamily = ScoreFont, fontWeight = FontWeight.Medium)
                 else -> {
                     Text(

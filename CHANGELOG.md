@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.12] - 2026-12-16
+- **Both line-ups at once**: a finished match's page now shows both elevens on one full pitch, the away side in the top half and the home side in the bottom half, each in its own colour with its goalkeeper by its own goal. No more switching between teams. Both benches are listed underneath, each headed by its team.
+- Match cards sit tighter: less space between the kick-off time and the crests.
+
 ## [0.9.11] - 2026-12-16
 - **Line-ups on a pitch**: the starting eleven now stand on half a pitch in their formation (goalkeeper at the bottom, attack at the top, left to right as they played), each a numbered disc with the surname under it. Goals, red cards and who went off are marked on the disc. The players settle in row by row, and switching team fades across. Substitutes stay listed underneath.
 
