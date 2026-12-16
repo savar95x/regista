@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.1] - 2026-12-16
+- Up next: after a quick flick back to the top, match cards no longer go missing and then fly back in late while
+  the day headings stay put.
+
 ## [0.9.0] - 2026-12-16
 - **Results**: a new tab with the scores of last week's finished matches, the same ones Regista reminds you about
   (penalty shoot-outs show the shoot-out score too). Once a match is over it moves from Up next to Results.

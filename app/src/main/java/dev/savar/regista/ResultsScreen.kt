@@ -41,10 +41,10 @@ fun ResultsScreen(onReload: () -> Unit, onSettings: () -> Unit) {
 
     Page("Results", actions = { MoreMenu(onSettings, onReload) }) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(bottom = 24.dp)) {
-            item { ReloadingBar() }
             if (results.isEmpty()) {
-                item { NoResults() }
+                item(key = "top") { Column { ReloadingBar(); NoResults() } }
             } else {
+                if (Store.syncing && Store.sync.at > 0) item(key = "top") { ReloadingBar() } // no empty item otherwise
                 results.groupBy { Fmt.dayKey(it.first.kickoff) }.forEach { (_, list) ->
                     item(key = "h" + list.first().first.id) {
                         Text(

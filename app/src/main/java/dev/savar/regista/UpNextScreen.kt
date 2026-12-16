@@ -104,10 +104,15 @@ fun UpNextScreen(
 
     Page("Up next", actions = { MoreMenu(onSettings, onReload) }) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(bottom = 24.dp)) {
-            item { ReloadingBar() }
-            item { NextReminderLine(now) }
-
-            item { UpdateCard(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+            item(key = "top") {
+                // One item: the reload bar and the update card are 0 px tall most of the time, and empty items at
+                // the top of a lazy list can misplace the rows after a fling.
+                Column {
+                    ReloadingBar()
+                    NextReminderLine(now)
+                    UpdateCard(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                }
+            }
 
             if (!health.notifications) item {
                 HealthCard(Icons.Rounded.NotificationsOff, "Notifications are off", "Regista can't remind you without them.", "Allow", onFixNotifications)
@@ -136,7 +141,9 @@ fun UpNextScreen(
                             Surface(
                                 color = MaterialTheme.colorScheme.surfaceContainer,
                                 shape = groupShape(i, list.size),
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 1.dp).fillMaxWidth().animateItem(),
+                                // Fade rows in and out when the list changes, but don't slide them: the slide also ran while the big
+                                // title expanded after a fling to the top, leaving cards missing and then flying in late.
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 1.dp).fillMaxWidth().animateItem(placementSpec = null),
                             ) {
                                 MatchRow(m, reasons, now, muted = m.id in Store.muted) { selected = m.id }
                             }
