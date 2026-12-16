@@ -138,9 +138,12 @@ object Rules {
         return false
     }
 
-    /** Reasons this match is in Up next, most specific first. Empty = not relevant. Muting is handled by callers. */
-    fun reasons(m: Match, cfg: RuleConfig): List<Reason> {
-        if (m.status == Status.CANCELLED || m.status == Status.FINISHED) return emptyList()
+    /**
+     * Reasons this match is in Up next, most specific first. Empty = not relevant. Muting is handled by callers.
+     * Finished matches only count with [finished] (Results), so they leave Up next once they're over.
+     */
+    fun reasons(m: Match, cfg: RuleConfig, finished: Boolean = false): List<Reason> {
+        if (m.status == Status.CANCELLED || (m.status == Status.FINISHED && !finished)) return emptyList()
         val out = ArrayList<Reason>(3)
         val derby = if (cfg.derbiesOn) derbyName(m) else null
         val knockout = if (cfg.knockoutsOn) knockoutLabel(m) else null
@@ -167,7 +170,7 @@ object Rules {
         return out
     }
 
-    fun relevant(matches: List<Match>, cfg: RuleConfig): List<Pair<Match, List<Reason>>> =
-        matches.mapNotNull { m -> reasons(m, cfg).takeIf { it.isNotEmpty() }?.let { m to it } }
-            .sortedBy { it.first.kickoff }
+    fun relevant(matches: List<Match>, cfg: RuleConfig, finished: Boolean = false): List<Pair<Match, List<Reason>>> =
+        matches.mapNotNull { m -> reasons(m, cfg, finished).takeIf { it.isNotEmpty() }?.let { m to it } }
+            .sortedWith(compareBy(Match.ORDER) { it.first })
 }

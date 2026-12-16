@@ -76,7 +76,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-fun FollowingScreen(onSearch: () -> Unit, onBigSettings: () -> Unit, onLeagues: () -> Unit, onLeague: (String) -> Unit) {
+fun FollowingScreen(onSearch: () -> Unit, onBigSettings: () -> Unit, onLeagues: () -> Unit, onLeague: (String) -> Unit, onSettings: () -> Unit) {
     val ctx = LocalContext.current
     var open by remember { mutableStateOf<Match?>(null) }
     // What each follow will remind you about next (the same list as Up next, so "big games only" shows big games).
@@ -84,7 +84,7 @@ fun FollowingScreen(onSearch: () -> Unit, onBigSettings: () -> Unit, onLeagues: 
         Store.upNext().filter { it.first.kickoff > System.currentTimeMillis() - 150 * 60_000L }
     }
     open?.let { m -> MatchSheet(m, upNext.firstOrNull { it.first.id == m.id }?.second.orEmpty()) { open = null } }
-    Page("Following") { pad ->
+    Page("Following", actions = { MoreMenu(onSettings) }) { pad ->
     Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
             Column {

@@ -18,7 +18,7 @@ the same Font row/page in every app.
 2. **Every shipped change = version bump (`version.properties`) + `CHANGELOG.md` entry in the same push.**
    CI publishes `Regista X.Y.Z` with `Regista-X.Y.Z.apk` when the tag doesn't exist yet; otherwise it only build-checks.
 3. **Commit as** `Savar Verma <102670483+savar95x@users.noreply.github.com>`.
-4. **Reminders only.** Owner said: only "when the game will happen" reminders, not live updates. Don't add scores/feeds.
+4. **Reminders first, no live updates.** Owner said: only "when the game will happen" reminders, not live updates. Since 0.9.0 (Dec 2026, his ask) the Results tab shows **final** scores of the last 7 days' relevant matches; still no live scores or feeds.
 5. **Material 3 (Expressive), minimal copy.** Stock components; small focused changes.
 6. **Don't claim it works on a phone.** You can't run it. Ask for screenshots.
 
@@ -33,20 +33,21 @@ material3 pinned to 1.5.0-alpha27 for the Expressive APIs.
 ## Architecture (`app/src/main/java/dev/savar/regista`)
 | File | What it does |
 |---|---|
-| `Model.kt` | `Team`, `Match` (stageRank 1 = last 16 … 4 = final), `Follow` (`ALL` / `BIG`), JSON. |
+| `Model.kt` | `Team`, `Match` (stageRank 1 = last 16 … 4 = final; final score + shoot-out once FINISHED), `Follow` (`ALL` / `BIG`), JSON. `Match.ORDER` (kick-off, competition, home team, id) is the one sort for fixtures, so same-time matches never reshuffle. |
 | `Names.kt` | Name canonicalisation shared by every source + ClubElo ("Manchester United FC" → "man united"). Follows and big teams match by id **or** canonical name, so the football-data.org fallback (different ids) still works. |
 | `Comps.kt` | Watched competitions (ESPN slugs), display names, football-data.org code map, `stageRank()` parser. |
 | `Rules.kt` | The product logic: `reasons(match)` → Following / BigGame / Derby / Knockout / BigMatch. Default big teams, derby list, per-competition knockout depth. Unit-tested in `RulesTest`. |
 | `Sources.kt` | `Espn` (scoreboard per competition with a date range, team lists, best-effort player search), `FootballData` (v4, token, 10-day windows), `Elo` (api.clubelo.com CSV → rank by canonical name). |
 | `Store.kt` | All state as Compose state; prefs + JSON files (`matches.json`, `teams.json`, `elo.json`). Every mutation reschedules reminders. |
 | `Drive.kt` | Google sign-in (AuthorizationClient, scopes drive.appdata + email) and sync of **choices only** (follows, big teams, mutes, settings) through one file, `regista.json`, in Drive's hidden app folder. Format = `Store.snapshot()`/`Store.merge()`: a section per kind of choice, each `{at, items|value}`; newest `at` wins per section. Same file and format as the website (`web/js/store.js`, `web/js/drive.js`): change both together. Store stamps `at_<section>` on every edit and calls `Drive.soon`; also synced on app open (via `Sync.syncIfStale`) and in `SyncJob`. |
-| `Sync.kt` | Fetch next 14 days (ESPN, fall back to football-data.org), weekly team list, daily Elo, then reschedule. `SyncJob` = JobScheduler every 6 h; also on app open if > 1 h old and on pull-to-refresh. |
+| `Sync.kt` | Fetch next 14 days (ESPN, fall back to football-data.org), weekly team list, daily Elo, then reschedule. `SyncJob` = JobScheduler every 6 h; also on app open if > 1 h old (or a relevant match should have finished since the last sync) and from Reload in the ⋮ menu. |
 | `Reminders.kt` | One alarm per (match, lead) (1 d / 1 h / 5 min), exact if allowed; one notification per match (each lead replaces it, kept until dismissed or 24 h after kick-off) so the launcher badge counts matches. `ReminderReceiver` re-checks the match before notifying; "Mute this match" action; `BootReceiver` rebuilds after reboot/update/time-zone change. One channel per lead. |
-| `UpNextScreen.kt` | Home: next-reminder line, health cards (notifications / exact alarms / battery), day groups, match sheet with mute. |
+| `UpNextScreen.kt` | Home: next-reminder line, health cards (notifications / exact alarms / battery), day groups, match sheet (score once finished, Search on Google, mute). No pull-to-refresh: Reload is in the ⋮ menu (`MoreMenu` in `Components.kt`, which also opens Settings). |
+| `ResultsScreen.kt` | Results tab: `Store.results()` = finished relevant matches of the last `Store.RESULT_DAYS` (7) days with scores, newest day first. Sync fetches from 7 days back for this. |
 | `FollowingScreen.kt` | Follows (mode menu), Big matches switch, "What counts as big" page, team/player search sheet. |
-| `SettingsScreen.kt` | Reminder leads, reliability status, theme/pure black/font (+ Google Fonts browser), data source + token, update now. |
+| `SettingsScreen.kt` | Opened from the ⋮ menu over any tab (not a tab since 0.9.0). Reminder leads, reliability status, theme/pure black/font (+ Google Fonts browser), data source + token, update now. |
 | `AppIcons.kt` | Switchable launcher icons: one `<activity-alias>` of MainActivity per `AppIcon` (exactly one enabled; default Whistle), Settings → Look → App icon. Notifications use the chosen icon's status drawable. Drawables are generated by `docs/icon/make.py --write` (family palette, sized to ~80 px on OxygenOS, optically centred); never hand-edit them. |
-| `Theme.kt`, `Components.kt`, `Crest.kt`, `Fmt.kt` | Theme (dynamic colour, pure black, kit typography + app font), rows delegating to the kit, crest loader, IST-aware formatting. |
+| `Theme.kt`, `Components.kt`, `Crest.kt`, `Fmt.kt` | Theme (dynamic colour, pure black, kit typography + app font), rows delegating to the kit, crest loader, IST-aware formatting. `Page`'s top bar draws behind the status bar (the root scaffold has no top inset), so both share a colour when scrolled. |
 
 ESPN is unofficial: parse defensively, keep football-data.org working. **Dec 2026: scoreboard date ranges
 (`dates=YYYYMMDD-YYYYMMDD`) return 400**; single days and whole months (`dates=YYYYMM`) work, so `Espn.matches` asks

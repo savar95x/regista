@@ -71,6 +71,12 @@ class Screenshots {
                 Match("4", Comps.EPL, "Premier League", at(2, 22, 0), arsenal, chelsea),
                 Match("5", Comps.UECL, "Conference League", at(4, 23, 30), manUtd, spurs),
                 Match("6", Comps.FRIENDLY, "International friendly", at(6, 1, 15), france, germany),
+                // Finished, for Results.
+                Match("7", Comps.LALIGA, "LaLiga", at(-1, 1, 30), real, atletico, status = Status.FINISHED, homeScore = 2, awayScore = 1),
+                Match("8", Comps.EPL, "Premier League", at(-1, 22, 0), arsenal, chelsea, status = Status.FINISHED, homeScore = 1, awayScore = 1),
+                Match("9", Comps.UCL, "Champions League", at(-3, 1, 30), liverpool, inter, stage = "Round of 16", stageRank = 1,
+                    status = Status.FINISHED, homeScore = 1, awayScore = 1, homePens = 3, awayPens = 4),
+                Match("10", Comps.SERIE_A, "Serie A", at(-4, 23, 0), como, t("3263", "Genoa"), status = Status.FINISHED, homeScore = 3, awayScore = 0),
             ),
             follows = listOf(Follow(real, FollowMode.ALL), Follow(france, FollowMode.ALL), Follow(como, FollowMode.BIG)),
             catalog = listOf(real, barca, liverpool, atletico, como, inter, manUtd, spurs, france, germany, arsenal, chelsea),
@@ -133,6 +139,10 @@ class Screenshots {
         shot("upnext_empty", ThemeMode.LIGHT) { RegistaRoot(null, {}, preview = true, previewHealth = healthy) }
     }
 
+    @Test fun results() { seed(); shot("results_dark", ThemeMode.DARK) { RegistaRoot(null, {}, preview = true, startTab = Tab.RESULTS, previewHealth = healthy) } }
+
+    @Test fun resultsLight() { seed(); shot("results_light", ThemeMode.LIGHT) { RegistaRoot(null, {}, preview = true, startTab = Tab.RESULTS, previewHealth = healthy) } }
+
     @Test fun following() { seed(); shot("following_dark", ThemeMode.DARK) { RegistaRoot(null, {}, preview = true, startTab = Tab.FOLLOWING, previewHealth = healthy) } }
 
     @Test fun bigScrolled() {
@@ -172,7 +182,7 @@ class Screenshots {
     }
 
     @org.robolectric.annotation.Config(qualifiers = "w411dp-h2000dp-xxhdpi")
-    @Test fun settingsBlack() { seed(); shot("settings_black_full", ThemeMode.DARK, black = true) { RegistaRoot(null, {}, preview = true, startTab = Tab.SETTINGS, previewHealth = healthy) } }
+    @Test fun settingsBlack() { seed(); shot("settings_black_full", ThemeMode.DARK, black = true) { RegistaRoot(null, {}, preview = true, startSettings = true, previewHealth = healthy) } }
 
-    @Test fun settings() { seed(); shot("settings_light", ThemeMode.LIGHT) { RegistaRoot(null, {}, preview = true, startTab = Tab.SETTINGS, previewHealth = Health(battery = false)) } }
+    @Test fun settings() { seed(); shot("settings_light", ThemeMode.LIGHT) { RegistaRoot(null, {}, preview = true, startSettings = true, previewHealth = Health(battery = false)) } }
 }

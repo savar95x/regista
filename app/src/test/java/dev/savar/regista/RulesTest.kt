@@ -142,6 +142,41 @@ class RulesTest {
         assertEquals(Espn.parseTime("2026-11-25T20:00:00Z"), x.kickoff)
     }
 
+    @Test fun parseEspnScore() {
+        fun ev(id: String, date: String, state: String, hs: String, aws: String, extra: String = "") = """
+            {"id":"$id","date":"$date","competitions":[{"status":{"type":{"name":"STATUS_X","state":"$state","completed":${state == "post"}}},
+              "competitors":[
+                {"homeAway":"home","score":"$hs"$extra,"team":{"id":"364","displayName":"Liverpool"}},
+                {"homeAway":"away","score":"$aws","team":{"id":"110","displayName":"Internazionale"}}]}]}
+        """
+        val json = """{"events":[${ev("1", "2026-12-10T20:00Z", "post", "2", "1")},${ev("2", "2026-12-20T20:00Z", "pre", "0", "0")},${ev("3", "2026-12-11T20:00Z", "post", "1", "1", ",\"shootoutScore\":4")}]}"""
+        val list = Espn.parseScoreboard(Comps.UCL, json).associateBy { it.id }
+        assertEquals(2, list["1"]!!.homeScore)
+        assertEquals(1, list["1"]!!.awayScore)
+        assertTrue(list["1"]!!.hasScore)
+        assertNull(list["2"]!!.homeScore) // not played: ESPN's 0-0 isn't a score
+        assertEquals(4, list["3"]!!.homePens)
+        // Over: off Up next, on Results.
+        val real = t("86", "Real Madrid")
+        val done = m(real, atletico).copy(status = Status.FINISHED, homeScore = 1, awayScore = 0)
+        val c = RuleConfig(follows = listOf(Follow(real, FollowMode.ALL)), eloTopN = 0)
+        assertTrue(Rules.reasons(done, c).isEmpty())
+        assertTrue(Rules.reasons(done, c, finished = true).isNotEmpty())
+        // Survives the cache.
+        assertEquals(list["3"], Match.fromJson(list["3"]!!.toJson()))
+    }
+
+    @Test fun sameKickoffKeepsItsOrder() {
+        val k = System.currentTimeMillis()
+        val a = Match("9", Comps.EPL, "Premier League", k, liverpool, atletico)
+        val b = Match("1", Comps.EPL, "Premier League", k, manUtd, spurs)
+        val c = Match("5", Comps.LALIGA, "LaLiga", k, como, genoa)
+        val d = Match("2", Comps.EPL, "Premier League", k - 1, inter, como)
+        val want = listOf(d, a, b, c)
+        assertEquals(want, listOf(c, b, a, d).sortedWith(Match.ORDER))
+        assertEquals(want, listOf(a, d, c, b).sortedWith(Match.ORDER))
+    }
+
     @Test fun parseFootballData() {
         val json = """
             {"matches":[{"id":1,"utcDate":"2026-11-29T16:30:00Z","status":"TIMED","stage":"REGULAR_SEASON",

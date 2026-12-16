@@ -1,12 +1,22 @@
 # Changelog
 
-## [0.8.1] - 2026-12-16
+## [0.9.1] - 2026-12-16
 - Following: each team shows its next match; tap the team to open it.
 - Unfollowing a team can be undone from the snackbar.
 - Match details: Follow either team with one tap, and Add to calendar (opens your calendar app, pre-filled).
 - Up next: tap the "Next reminder" line to open that match. The bell only appears on matches you've muted, so rows are calmer.
 - "Big games only" teams now read "Big game for Como" instead of "Como · big game".
 - If the first fetch fails, there's a Try again button instead of an endless spinner.
+
+## [0.9.0] - 2026-12-16
+- **Results**: a new tab with the scores of last week's finished matches, the same ones Regista reminds you about
+  (penalty shoot-outs show the shoot-out score too). Once a match is over it moves from Up next to Results.
+- **Search on Google** in every match's sheet, to look a match up (teams and date).
+- **⋮ menu** at the top right: Reload and Settings. Settings left the bottom bar, and pull-to-refresh is gone.
+- Matches that kick off at the same time keep their order from one reload to the next.
+- The status bar now matches the top bar when you scroll (in dark mode without pure black, and in light mode).
+- Following a team or a whole league shows its matches on Up next straight away, from the fixtures already on
+  your phone (nothing downloads again).
 
 ## [0.8.0] - 2026-12-16
 - **Follow whole leagues**: Following → Follow a league lists the big five, Primeira Liga, Eredivisie, the Scottish

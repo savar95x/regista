@@ -131,6 +131,7 @@ fun SettingsScreen(
     onFixNotifications: () -> Unit,
     onFixExact: () -> Unit,
     onFixBattery: () -> Unit,
+    onBack: () -> Unit,
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -186,7 +187,7 @@ fun SettingsScreen(
             TypefaceContent(AppFont.settings.font, onPick = { AppFont.set(ctx, AppFont.settings.copy(font = it)) },
                 modifier = Modifier.padding(pad))
         }
-        null -> Page("Settings") { pad ->
+        null -> Page("Settings", onBack = onBack) { pad ->
     Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
             Group("Sync") {
