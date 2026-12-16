@@ -32,6 +32,24 @@ data class Team(
 
 enum class Status { SCHEDULED, LIVE, FINISHED, POSTPONED, CANCELLED }
 
+enum class EventKind { GOAL, PENALTY, OWN_GOAL, RED_CARD }
+
+/**
+ * A goal or a red card in a finished match (ESPN's scoreboard "details"; football-data.org's free tier has none).
+ * [minute] as the source writes it ("9'", "90'+3'"); [home] = the side it counts for (for an own goal, the side
+ * that gets the goal).
+ */
+data class MatchEvent(val minute: String, val home: Boolean, val kind: EventKind, val player: String) {
+    fun toJson(): JSONObject = JSONObject().put("minute", minute).put("home", home).put("kind", kind.name).put("player", player)
+
+    companion object {
+        fun fromJson(o: JSONObject): MatchEvent? {
+            val kind = EventKind.entries.firstOrNull { it.name == o.optString("kind") } ?: return null
+            return MatchEvent(o.optString("minute"), o.optBoolean("home"), kind, o.optString("player"))
+        }
+    }
+}
+
 /**
  * One fixture. [stageRank] is how deep into a knockout it is: 1 last 16, 2 quarter-final, 3 semi-final, 4 final
  * (0 for league games and early rounds). [timeTbd] marks fixtures whose kick-off time isn't set yet.
@@ -53,6 +71,8 @@ data class Match(
     val awayScore: Int? = null,
     val homePens: Int? = null,
     val awayPens: Int? = null,
+    /** Goals and red cards, in match order, once FINISHED (ESPN only). */
+    val events: List<MatchEvent> = emptyList(),
 ) {
     val hasScore: Boolean get() = status == Status.FINISHED && homeScore != null && awayScore != null
 
@@ -66,6 +86,7 @@ data class Match(
             awayScore?.let { o.put("awayScore", it) }
             homePens?.let { o.put("homePens", it) }
             awayPens?.let { o.put("awayPens", it) }
+            if (events.isNotEmpty()) o.put("events", events.toJsonArray { it.toJson() })
         }
 
     companion object {
@@ -85,6 +106,7 @@ data class Match(
             awayScore = o.optIntOrNull("awayScore"),
             homePens = o.optIntOrNull("homePens"),
             awayPens = o.optIntOrNull("awayPens"),
+            events = o.optJSONArray("events").mapObjects { MatchEvent.fromJson(it) },
         )
 
         /**

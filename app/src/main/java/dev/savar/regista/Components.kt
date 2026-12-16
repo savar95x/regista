@@ -56,6 +56,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -176,16 +177,18 @@ internal fun openUrl(ctx: Context, url: String) {
 /**
  * A screen with Material 3's large title bar: the title starts big and shrinks into the top bar as you scroll
  * (exit-until-collapsed), like Settings on Android 16 and the sibling apps. [onBack] adds a back arrow.
+ * [large] false gives a plain one-line bar instead (the match page, whose content has its own big header).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun Page(
     title: String,
     onBack: (() -> Unit)? = null,
+    large: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val scroll = if (large) TopAppBarDefaults.exitUntilCollapsedScrollBehavior() else TopAppBarDefaults.pinnedScrollBehavior()
     val scheme = MaterialTheme.colorScheme
     val black = isAppDark() && ThemePrefs.pureBlack
     Scaffold(
@@ -193,13 +196,21 @@ internal fun Page(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = scheme.surface,
         topBar = {
-            LargeTopAppBar(
+            val nav: @Composable () -> Unit = {
+                if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+            }
+            // The bar draws behind the status bar, so the two are always the same colour (also when scrolled).
+            if (large) LargeTopAppBar(
                 title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = {
-                    if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
-                },
+                navigationIcon = nav,
                 scrollBehavior = scroll,
-                // The bar draws behind the status bar, so the two are always the same colour (also when scrolled).
+                windowInsets = TopAppBarDefaults.windowInsets,
+                actions = actions,
+                colors = kitTopBarColors(black),
+            ) else TopAppBar(
+                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = nav,
+                scrollBehavior = scroll,
                 windowInsets = TopAppBarDefaults.windowInsets,
                 actions = actions,
                 colors = kitTopBarColors(black),

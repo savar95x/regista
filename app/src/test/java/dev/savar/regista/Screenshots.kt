@@ -72,7 +72,13 @@ class Screenshots {
                 Match("5", Comps.UECL, "Conference League", at(4, 23, 30), manUtd, spurs),
                 Match("6", Comps.FRIENDLY, "International friendly", at(6, 1, 15), france, germany),
                 // Finished, for Results.
-                Match("7", Comps.LALIGA, "LaLiga", at(-1, 1, 30), real, atletico, status = Status.FINISHED, homeScore = 2, awayScore = 1),
+                Match("7", Comps.LALIGA, "LaLiga", at(-1, 1, 30), real, atletico, venue = "Santiago Bernabéu", status = Status.FINISHED, homeScore = 2, awayScore = 1,
+                    events = listOf(
+                        MatchEvent("23'", true, EventKind.GOAL, "K. Mbappé"),
+                        MatchEvent("51'", false, EventKind.GOAL, "J. Álvarez"),
+                        MatchEvent("68'", false, EventKind.RED_CARD, "P. Barrios"),
+                        MatchEvent("90'+2'", true, EventKind.PENALTY, "V. Júnior"),
+                    )),
                 Match("8", Comps.EPL, "Premier League", at(-1, 22, 0), arsenal, chelsea, status = Status.FINISHED, homeScore = 1, awayScore = 1),
                 Match("9", Comps.UCL, "Champions League", at(-3, 1, 30), liverpool, inter, stage = "Round of 16", stageRank = 1,
                     status = Status.FINISHED, homeScore = 1, awayScore = 1, homePens = 3, awayPens = 4),
@@ -83,6 +89,36 @@ class Screenshots {
             sync = SyncState(System.currentTimeMillis() - 12 * 60_000L, "ESPN", null, 214),
         )
         Store.attach(ctx)
+        TeamSheets.offline = true
+        TeamSheets.state.clear()
+        TeamSheets.state["7"] = TeamSheets.State.Ready(Lineups(sheet(real), sheet(atletico)))
+        TeamSheets.state["3"] = TeamSheets.State.None
+    }
+
+    private fun sheet(t: Team): Lineup {
+        val names = if (t == real) listOf(
+            "1" to "Thibaut Courtois" to "GK", "2" to "Dani Carvajal" to "DF", "22" to "Antonio Rüdiger" to "DF",
+            "3" to "Éder Militão" to "DF", "12" to "Trent Alexander-Arnold" to "DF", "14" to "Aurélien Tchouaméni" to "MF",
+            "8" to "Federico Valverde" to "MF", "5" to "Jude Bellingham" to "MF", "15" to "Arda Güler" to "MF",
+            "7" to "Vinícius Júnior" to "FW", "10" to "Kylian Mbappé" to "FW",
+        ) else listOf(
+            "13" to "Jan Oblak" to "GK", "16" to "Nahuel Molina" to "DF", "2" to "José María Giménez" to "DF",
+            "15" to "Clément Lenglet" to "DF", "3" to "Matteo Ruggeri" to "DF", "8" to "Pablo Barrios" to "MF",
+            "5" to "Johnny Cardoso" to "MF", "20" to "Giuliano Simeone" to "MF", "6" to "Koke" to "MF",
+            "19" to "Julián Álvarez" to "FW", "9" to "Alexander Sørloth" to "FW",
+        )
+        val starters = names.mapIndexed { i, (np, line) ->
+            Player(np.second, np.first, line, starter = true, wentOff = i == 8, place = i + 1)
+        }
+        val bench = if (t == real) listOf(
+            Player("Rodrygo", "11", "FW", starter = false, cameOn = true),
+            Player("Andriy Lunin", "13", "GK", starter = false),
+            Player("Dani Ceballos", "19", "MF", starter = false),
+        ) else listOf(
+            Player("Antoine Griezmann", "7", "FW", starter = false, cameOn = true),
+            Player("Juan Musso", "1", "GK", starter = false),
+        )
+        return Lineup(starters, bench)
     }
 
     private fun shot(name: String, mode: ThemeMode, black: Boolean = false, content: @Composable () -> Unit) {
@@ -191,4 +227,13 @@ class Screenshots {
 
     @org.robolectric.annotation.Config(qualifiers = "w411dp-h2000dp-xxhdpi")
     @Test fun settingsDarkFull() { seed(); shot("settings_dark_full", ThemeMode.DARK) { RegistaRoot(null, {}, preview = true, startSettings = true, previewHealth = Health(battery = false)) } }
+
+    @org.robolectric.annotation.Config(qualifiers = "w411dp-h2300dp-xxhdpi")
+    @Test fun matchFinishedFull() { seed(); shot("match_finished_dark_full", ThemeMode.DARK) { RegistaRoot(null, {}, preview = true, startTab = Tab.RESULTS, startMatch = "7", previewHealth = healthy) } }
+
+    @Test fun matchFinished() { seed(); shot("match_finished_light", ThemeMode.LIGHT) { RegistaRoot(null, {}, preview = true, startTab = Tab.RESULTS, startMatch = "7", previewHealth = healthy) } }
+
+    @Test fun matchUpcoming() { seed(); shot("match_upcoming_dark", ThemeMode.DARK) { RegistaRoot(null, {}, preview = true, startMatch = "3", previewHealth = healthy) } }
+
+    @Test fun matchShootout() { seed(); TeamSheets.state["9"] = TeamSheets.State.None; shot("match_shootout_light", ThemeMode.LIGHT) { RegistaRoot(null, {}, preview = true, startTab = Tab.RESULTS, startMatch = "9", previewHealth = healthy) } }
 }

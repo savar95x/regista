@@ -78,6 +78,7 @@ object Espn {
             fun score(o: JSONObject?) = o?.optString("score")?.trim()?.toIntOrNull()
             fun pens(o: JSONObject?) = o?.optString("shootoutScore")?.trim()?.toIntOrNull()
             val final = status == Status.FINISHED
+            val homeId = homeO?.optJSONObject("team")?.optString("id").orEmpty()
             val seasonSlug = e.optJSONObject("season")?.optString("slug").orEmpty()
             val stageText = notes.firstOrNull().orEmpty()
             val rank = maxOf(Comps.stageRank(stageText), Comps.stageRank(seasonSlug))
@@ -97,9 +98,37 @@ object Espn {
                 awayScore = if (final) score(awayO) else null,
                 homePens = if (final) pens(homeO) else null,
                 awayPens = if (final) pens(awayO) else null,
+                events = if (final) events(comp, homeId) else emptyList(),
             )
         }
     }
+
+    /**
+     * Goals and red cards from a competition's "details": type text ("Goal - Header", "Penalty - Scored",
+     * "Own Goal", "Red Card"), clock, team id, flags and the player. Shoot-out kicks and yellow cards are left out.
+     * Public for the unit tests.
+     */
+    fun events(comp: JSONObject, homeId: String): List<MatchEvent> =
+        comp.optJSONArray("details").mapObjects { d ->
+            val text = d.optJSONObject("type")?.optString("text").orEmpty().lowercase()
+            if (d.optBoolean("shootout") || text.contains("shootout") || text.contains("missed") || text.contains("saved")) return@mapObjects null
+            val kind = when {
+                d.optBoolean("redCard") || text.contains("red card") -> EventKind.RED_CARD
+                !d.optBoolean("scoringPlay") && !text.contains("goal") && !text.contains("penalty - scored") -> return@mapObjects null
+                d.optBoolean("ownGoal") || text.contains("own goal") -> EventKind.OWN_GOAL
+                d.optBoolean("penaltyKick") || text.contains("penalty") -> EventKind.PENALTY
+                else -> EventKind.GOAL
+            }
+            val teamId = d.optJSONObject("team")?.optString("id").orEmpty()
+            val athlete = d.optJSONArray("athletesInvolved")?.optJSONObject(0)
+            val player = athlete?.optString("shortName")?.ifBlank { null } ?: athlete?.optString("displayName").orEmpty()
+            MatchEvent(
+                minute = d.optJSONObject("clock")?.optString("displayValue").orEmpty(),
+                home = teamId == homeId,
+                kind = kind,
+                player = player,
+            )
+        }
 
     /**
      * Months (yyyyMM) touching [fromDay]..[toDay]. Since December 2026 ESPN answers a date range
