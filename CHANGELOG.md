@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.9.4] - 2026-12-16
+- Settings → Reminders: one plain row that says when you'll be reminded (for example "1 day, 1 hour and 5 min before kick-off"); tap it to tick A day before, An hour before or 5 minutes before.
+
 ## [0.9.3] - 2026-12-16
 - Settings → Reminders: the three switches are now one row, "Remind me before kick-off", with 1 day, 1 hour and 5 min side by side; turn on any mix.
 - Settings → Theme: the first option is now called Auto (it follows your phone's light or dark mode).
