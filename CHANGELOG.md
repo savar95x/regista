@@ -1,12 +1,15 @@
 # Changelog
 
-## [0.9.7] - 2026-12-16
+## [0.9.8] - 2026-12-16
 - Following: each team shows its next match; tap the team to open its match page.
 - Unfollowing a team can be undone from the snackbar.
 - Match page: Follow either team with one tap, and Add to calendar (opens your calendar app, pre-filled).
 - Up next: tap the "Next reminder" line to open that match.
 - "Big games only" teams now read "Big game for Como" instead of "Como · big game".
 - If the first fetch fails, there's a Try again button instead of an endless spinner.
+
+## [0.9.7] - 2026-12-16
+- Settings → Look → Try a font: Barlow Condensed is in the list too, right under Barlow, to compare the two.
 
 ## [0.9.6] - 2026-12-16
 - **Simpler match cards**: one line per match, home team, kick-off time (or the final score) in the middle, away team, with the competition and why it's there underneath. The bell on every card is gone; a muted match fades and shows a muted bell.
