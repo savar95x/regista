@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.9.11] - 2026-12-16
+- **Line-ups on a pitch**: the starting eleven now stand on half a pitch in their formation (goalkeeper at the bottom, attack at the top, left to right as they played), each a numbered disc with the surname under it. Goals, red cards and who went off are marked on the disc. The players settle in row by row, and switching team fades across. Substitutes stay listed underneath.
+
 ## [0.9.10] - 2026-12-16
 - Fixed a match page that could stay on a loading spinner forever: leaving it before the scorers and line-ups loaded left it stuck for the next visit. It now starts the fetch again.
 - The match page looks a match up on ESPN faster on a slow connection (three requests side by side instead of one after another).

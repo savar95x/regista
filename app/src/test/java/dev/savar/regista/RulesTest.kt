@@ -202,6 +202,17 @@ class RulesTest {
         assertEquals("740002", TeamSheets.pick(other, listOf(espn, other))?.id)
     }
 
+    @Test fun pitchRows() {
+        fun p(n: String, pos: String) = Player(n, n, TeamSheets.line(pos), starter = true, pos = pos)
+        val xi = listOf(p("9", "CF"), p("1", "G"), p("2", "RB"), p("5", "CD-L"), p("3", "LB"), p("4", "CD-R"),
+            p("6", "DM"), p("8", "DM"), p("11", "AM-L"), p("10", "AM"), p("7", "AM-R"))
+        val rows = TeamSheets.rows(xi).map { r -> r.map { it.name } }
+        assertEquals(listOf(listOf("1"), listOf("3", "5", "4", "2"), listOf("6", "8"), listOf("11", "10", "7"), listOf("9")), rows)
+        assertEquals("van Dijk", Player("Virgil van Dijk", "4", "DF", true).surname)
+        assertEquals("Tzolakis", Player("Konstantinos Tzolakis", "19", "GK", true, short = "K. Tzolakis").surname)
+        assertEquals("Koke", Player("Koke", "6", "MF", true).surname)
+    }
+
     @Test fun teamSheets() {
         fun p(name: String, n: String, pos: String, starter: Boolean, place: Int = 0, on: Boolean = false, off: Boolean = false) =
             """{"starter":$starter,"jersey":"$n","subbedIn":$on,"subbedOut":$off,"formationPlace":"$place",

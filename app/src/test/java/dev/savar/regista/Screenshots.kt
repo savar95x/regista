@@ -97,18 +97,18 @@ class Screenshots {
 
     private fun sheet(t: Team): Lineup {
         val names = if (t == real) listOf(
-            "1" to "Thibaut Courtois" to "GK", "2" to "Dani Carvajal" to "DF", "22" to "Antonio Rüdiger" to "DF",
-            "3" to "Éder Militão" to "DF", "12" to "Trent Alexander-Arnold" to "DF", "14" to "Aurélien Tchouaméni" to "MF",
-            "8" to "Federico Valverde" to "MF", "5" to "Jude Bellingham" to "MF", "15" to "Arda Güler" to "MF",
-            "7" to "Vinícius Júnior" to "FW", "10" to "Kylian Mbappé" to "FW",
+            "1" to "Thibaut Courtois" to "G", "2" to "Dani Carvajal" to "RB", "22" to "Antonio Rüdiger" to "CD-R",
+            "3" to "Éder Militão" to "CD-L", "12" to "Trent Alexander-Arnold" to "LB", "14" to "Aurélien Tchouaméni" to "DM",
+            "8" to "Federico Valverde" to "CM-R", "5" to "Jude Bellingham" to "CM-L", "15" to "Arda Güler" to "AM",
+            "7" to "Vinícius Júnior" to "LW", "10" to "Kylian Mbappé" to "CF",
         ) else listOf(
-            "13" to "Jan Oblak" to "GK", "16" to "Nahuel Molina" to "DF", "2" to "José María Giménez" to "DF",
-            "15" to "Clément Lenglet" to "DF", "3" to "Matteo Ruggeri" to "DF", "8" to "Pablo Barrios" to "MF",
-            "5" to "Johnny Cardoso" to "MF", "20" to "Giuliano Simeone" to "MF", "6" to "Koke" to "MF",
-            "19" to "Julián Álvarez" to "FW", "9" to "Alexander Sørloth" to "FW",
+            "13" to "Jan Oblak" to "G", "16" to "Nahuel Molina" to "RB", "2" to "José María Giménez" to "CD-R",
+            "15" to "Clément Lenglet" to "CD-L", "3" to "Matteo Ruggeri" to "LB", "8" to "Pablo Barrios" to "CM-R",
+            "5" to "Johnny Cardoso" to "CM-L", "20" to "Giuliano Simeone" to "RM", "6" to "Koke" to "LM",
+            "19" to "Julián Álvarez" to "CF-R", "9" to "Alexander Sørloth" to "CF-L",
         )
-        val starters = names.mapIndexed { i, (np, line) ->
-            Player(np.second, np.first, line, starter = true, wentOff = i == 8, place = i + 1)
+        val starters = names.mapIndexed { i, (np, pos) ->
+            Player(np.second, np.first, TeamSheets.line(pos), starter = true, wentOff = i == 8, place = i + 1, pos = pos)
         }
         val bench = if (t == real) listOf(
             Player("Rodrygo", "11", "FW", starter = false, cameOn = true),

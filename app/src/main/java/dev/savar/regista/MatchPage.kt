@@ -3,6 +3,19 @@
 package dev.savar.regista
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -311,20 +324,144 @@ private fun LineupsSection(m: Match, all: List<MatchEvent>) {
                     homeSide = it
                 }
                 Spacer(Modifier.height(12.dp))
-                val lineup = if (homeSide) state.lineups.home else state.lineups.away
-                val events = all.filter { it.home == homeSide }
-                PlayerList(lineup.starters, events)
-                if (lineup.bench.isNotEmpty()) {
-                    Text(
-                        "Substitutes",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 8.dp),
-                    )
-                    PlayerList(lineup.bench, events)
+                // Switching team cross-fades the whole sheet, and the new eleven settle onto the pitch.
+                AnimatedContent(
+                    homeSide,
+                    transitionSpec = { (fadeIn(tween(220)) + scaleIn(tween(220), initialScale = 0.97f)) togetherWith fadeOut(tween(120)) },
+                    label = "lineup",
+                ) { home ->
+                    val lineup = if (home) state.lineups.home else state.lineups.away
+                    val events = all.filter { it.home == home }
+                    Column {
+                        Pitch(lineup.starters, events)
+                        if (lineup.bench.isNotEmpty()) {
+                            Text(
+                                "Substitutes",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 8.dp),
+                            )
+                            PlayerList(lineup.bench, events)
+                        }
+                    }
                 }
             }
         }
+    }
+}
+
+/**
+ * The starting eleven on half a pitch, attacking upwards: goalkeeper at the bottom, then defence, midfield and
+ * attack in rows as ESPN's positions place them. Each player is a numbered disc with the surname under it, a ball
+ * for each goal, a red card, and an arrow if they went off. The pitch markings are drawn in the theme's own
+ * outline colour over faint mowing stripes, so it sits in light and dark like the rest of the app.
+ */
+@Composable
+private fun Pitch(starters: List<Player>, events: List<MatchEvent>) {
+    val scheme = MaterialTheme.colorScheme
+    val rows = remember(starters) { TeamSheets.rows(starters).reversed() }
+    val line = scheme.outlineVariant
+    val stripe = scheme.onSurface.copy(alpha = 0.025f)
+    // Each disc pops in, a row at a time from the goalkeeper up, when the sheet first shows.
+    val shown = remember(starters) { Animatable(0f) }
+    LaunchedEffect(starters) { shown.animateTo(1f, tween(420 + rows.size * 60)) }
+    Surface(color = scheme.surfaceContainer, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().aspectRatio(0.8f)) {
+            Canvas(Modifier.matchParentSize()) {
+                val w = size.width
+                val h = size.height
+                val stroke = Stroke(width = 1.5.dp.toPx())
+                val bands = 8
+                for (i in 0 until bands step 2) drawRect(stripe, Offset(0f, h * i / bands), Size(w, h / bands))
+                // Halfway line with the centre circle at the top, then the box, six-yard box, spot and arc below.
+                val pad = 12.dp.toPx()
+                drawLine(line, Offset(pad, pad), Offset(w - pad, pad), stroke.width)
+                val r = w * 0.16f
+                drawArc(line, 0f, 180f, false, Offset(w / 2 - r, pad - r), Size(r * 2, r * 2), style = stroke)
+                val boxW = w * 0.62f
+                val boxH = h * 0.2f
+                drawRect(line, Offset((w - boxW) / 2, h - pad - boxH), Size(boxW, boxH), style = stroke)
+                val sixW = w * 0.28f
+                val sixH = h * 0.07f
+                drawRect(line, Offset((w - sixW) / 2, h - pad - sixH), Size(sixW, sixH), style = stroke)
+                val spot = Offset(w / 2, h - pad - boxH * 0.66f)
+                drawCircle(line, 2.dp.toPx(), spot)
+                val arc = w * 0.13f
+                drawArc(line, 200f, 140f, false, Offset(spot.x - arc, spot.y - arc), Size(arc * 2, arc * 2), style = stroke)
+            }
+            Column(
+                Modifier.matchParentSize().padding(top = 28.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                rows.forEachIndexed { i, row ->
+                    // Rows are top (attack) to bottom (goalkeeper); the goalkeeper's row comes in first.
+                    val order = rows.size - 1 - i
+                    val start = order.toFloat() / (rows.size + 2)
+                    val t = ((shown.value - start) / (1f - start)).coerceIn(0f, 1f)
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 4.dp).graphicsLayer {
+                            alpha = t
+                            scaleX = 0.85f + 0.15f * t
+                            scaleY = 0.85f + 0.15f * t
+                            translationY = (1f - t) * 12.dp.toPx()
+                        },
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        row.forEach { p -> PitchPlayer(p, events.filter { sameName(it.player, p.name) }, Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PitchPlayer(p: Player, mine: List<MatchEvent>, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val goals = mine.count { it.kind == EventKind.GOAL || it.kind == EventKind.PENALTY }
+    val red = mine.any { it.kind == EventKind.RED_CARD }
+    val gk = TeamSheets.row(p) == 0
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(44.dp)) {
+            Surface(
+                color = if (gk) scheme.tertiaryContainer else scheme.primaryContainer,
+                contentColor = if (gk) scheme.onTertiaryContainer else scheme.onPrimaryContainer,
+                shape = CircleShape,
+                modifier = Modifier.size(38.dp).align(Alignment.Center),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(p.number, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            if (goals > 0) Surface(
+                color = scheme.surface, shape = CircleShape,
+                modifier = Modifier.align(Alignment.TopEnd),
+            ) {
+                Row(Modifier.padding(horizontal = if (goals > 1) 4.dp else 1.dp, vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.SportsSoccer, "Scored", tint = scheme.onSurface, modifier = Modifier.size(14.dp))
+                    if (goals > 1) Text("$goals", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 1.dp))
+                }
+            }
+            if (red) Box(
+                Modifier.align(Alignment.TopStart).padding(start = 3.dp, top = 2.dp)
+                    .size(width = 9.dp, height = 12.dp).clip(RoundedCornerShape(2.dp)).background(scheme.error),
+            )
+            if (p.wentOff) Surface(
+                color = scheme.surface, shape = CircleShape,
+                modifier = Modifier.align(Alignment.BottomEnd),
+            ) {
+                Icon(Icons.Rounded.ArrowDownward, "Went off", tint = scheme.onSurfaceVariant, modifier = Modifier.padding(1.dp).size(13.dp))
+            }
+        }
+        Text(
+            p.surname,
+            style = MaterialTheme.typography.labelMedium,
+            color = scheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 2.dp),
+        )
     }
 }
 
