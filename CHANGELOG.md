@@ -1,12 +1,16 @@
 # Changelog
 
-## [0.9.10] - 2026-12-16
+## [0.9.11] - 2026-12-16
 - Following: each team shows its next match; tap the team to open its match page.
 - Unfollowing a team can be undone from the snackbar.
 - Match page: Follow either team with one tap, and Add to calendar (opens your calendar app, pre-filled).
 - Up next: tap the "Next reminder" line to open that match.
 - "Big games only" teams now read "Big game for Como" instead of "Como · big game".
 - If the first fetch fails, there's a Try again button instead of an endless spinner.
+
+## [0.9.10] - 2026-12-16
+- Fixed a match page that could stay on a loading spinner forever: leaving it before the scorers and line-ups loaded left it stuck for the next visit. It now starts the fetch again.
+- The match page looks a match up on ESPN faster on a slow connection (three requests side by side instead of one after another).
 
 ## [0.9.9] - 2026-12-16
 - Regista now uses Barlow, built into the app, so it shows straight away with no download. Kick-off times and scores use the narrower Barlow Condensed, one weight lighter so it doesn't look heavier than the text around it.
