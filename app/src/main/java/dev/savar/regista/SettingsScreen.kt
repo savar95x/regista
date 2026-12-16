@@ -97,15 +97,14 @@ import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MultiChoiceSegmentedButtonRow
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -155,6 +154,7 @@ fun SettingsScreen(
     var sourceDialog by remember { mutableStateOf(false) }
     var tokenDialog by remember { mutableStateOf(false) }
     var aheadDialog by remember { mutableStateOf(false) }
+    var leadDialog by remember { mutableStateOf(false) }
     var iconSheet by remember { mutableStateOf(false) }
     var appIcon by remember { mutableStateOf(AppIcon.current(ctx)) }
     var driveMessage by remember { mutableStateOf<String?>(null) }
@@ -202,34 +202,19 @@ fun SettingsScreen(
     Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
             Group("Reminders") {
-                // One row for the three leads: a multi-choice segmented row, like Theme's below.
+                // One row for the three leads; tapping it opens a short list of tick boxes.
                 item {
-                    KitPad {
-                        KitIconTitle(Icons.Rounded.Schedule, "Remind me before kick-off")
-                        Spacer(Modifier.height(12.dp))
-                        val leads = listOf(
-                            Triple("1 day", s.leadDay) { on: Boolean -> Store.updateSettings(ctx) { it.copy(leadDay = on) } },
-                            Triple("1 hour", s.leadHour) { on: Boolean -> Store.updateSettings(ctx) { it.copy(leadHour = on) } },
-                            Triple("5 min", s.leadFive) { on: Boolean -> Store.updateSettings(ctx) { it.copy(leadFive = on) } },
-                        )
-                        MultiChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                            leads.forEachIndexed { i, (label, on, set) ->
-                                SegmentedButton(
-                                    checked = on,
-                                    onCheckedChange = set,
-                                    shape = SegmentedButtonDefaults.itemShape(index = i, count = leads.size),
-                                ) { Text(label, maxLines = 1) }
-                            }
-                        }
-                        if (!s.leadDay && !s.leadHour && !s.leadFive) {
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                "No reminders: pick at least one",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        }
+                    val picked = listOfNotNull(
+                        "1 day".takeIf { s.leadDay },
+                        "1 hour".takeIf { s.leadHour },
+                        "5 min".takeIf { s.leadFive },
+                    )
+                    val summary = when (picked.size) {
+                        0 -> "Off"
+                        1 -> "${picked[0]} before kick-off"
+                        else -> picked.dropLast(1).joinToString(", ") + " and ${picked.last()} before kick-off"
                     }
+                    KitNavRow("Remind me", summary, Icons.Rounded.Schedule, onClick = { leadDialog = true })
                 }
                 item {
                     LinkRow(Icons.Rounded.NotificationsActive, "Sound and vibration", "Set for each reminder") {
@@ -381,6 +366,32 @@ fun SettingsScreen(
         )
     }
     if (iconSheet) AppIconSheet(appIcon, onPick = { AppIcon.set(ctx, it); appIcon = it }, onDismiss = { iconSheet = false })
+    if (leadDialog) {
+        AlertDialog(
+            onDismissRequest = { leadDialog = false },
+            title = { Text("Remind me") },
+            text = {
+                Column {
+                    listOf(
+                        Triple("A day before", s.leadDay) { on: Boolean -> Store.updateSettings(ctx) { it.copy(leadDay = on) } },
+                        Triple("An hour before", s.leadHour) { on: Boolean -> Store.updateSettings(ctx) { it.copy(leadHour = on) } },
+                        Triple("5 minutes before", s.leadFive) { on: Boolean -> Store.updateSettings(ctx) { it.copy(leadFive = on) } },
+                    ).forEach { (label, on, set) ->
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                                .toggleable(value = on, role = Role.Checkbox, onValueChange = set),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(checked = on, onCheckedChange = null)
+                            Spacer(Modifier.width(16.dp))
+                            Text(label, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { leadDialog = false }) { Text("Done") } },
+        )
+    }
     if (aheadDialog) {
         AlertDialog(
             onDismissRequest = { aheadDialog = false },
