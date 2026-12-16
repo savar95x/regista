@@ -3,7 +3,10 @@
 package dev.savar.regista
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -381,12 +384,16 @@ private fun Pitch(m: Match, lineups: Lineups, homeEvents: List<MatchEvent>, away
     val away = remember(lineups.away.starters) { TeamSheets.rows(lineups.away.starters) }
     val home = remember(lineups.home.starters) { TeamSheets.rows(lineups.home.starters).reversed() }
     val half = halfHeight(maxOf(away.size, home.size))
-    val line = scheme.outlineVariant.copy(alpha = 0.55f)
-    val stripe = scheme.onSurface.copy(alpha = 0.025f)
+    val line = scheme.outlineVariant.copy(alpha = 0.6f)
+    // A touch of grass green under the theme's own surface, with mowing stripes in the same green.
+    val grass = Color(0xFF43A047)
+    val turf = lerp(scheme.surfaceContainer, grass, 0.13f)
+    val stripe = grass.copy(alpha = 0.06f)
+    val (homeKit, awayKit) = remember(lineups) { kits(lineups) }
     // Each disc pops in, a row at a time from each goalkeeper towards the halfway line, when the page first shows.
     val shown = remember(lineups) { Animatable(0f) }
     LaunchedEffect(lineups) { shown.animateTo(1f, tween(520)) }
-    Surface(color = scheme.surfaceContainer, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+    Surface(color = turf, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth()) {
             Canvas(Modifier.matchParentSize()) {
                 val w = size.width
@@ -417,13 +424,24 @@ private fun Pitch(m: Match, lineups: Lineups, homeEvents: List<MatchEvent>, away
                 }
             }
             Column(Modifier.fillMaxWidth()) {
-                Half(away, awayEvents, m.away, half, home = false, shown.value, Modifier.padding(top = 22.dp, bottom = 10.dp))
-                Half(home, homeEvents, m.home, half, home = true, shown.value, Modifier.padding(top = 10.dp, bottom = 24.dp))
+                Half(away, awayEvents, m, awayKit, half, home = false, shown.value, Modifier.padding(top = 22.dp, bottom = 10.dp))
+                Half(home, homeEvents, m, homeKit, half, home = true, shown.value, Modifier.padding(top = 10.dp, bottom = 24.dp))
             }
             TeamTag(m.away, Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 12.dp))
             TeamTag(m.home, Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 12.dp))
         }
     }
+}
+
+/** Both teams' kit colours, or null for a side ESPN gives none. When the two would look alike, the away side
+ * takes its second colour, or the theme's colour if that's alike too. */
+private fun kits(l: Lineups): Pair<Color?, Color?> {
+    fun hex(s: String) = s.removePrefix("#").takeIf { it.length == 6 }?.toLongOrNull(16)?.let { Color(0xFF000000 or it) }
+    fun far(a: Color, b: Color) = kotlin.math.sqrt((a.red - b.red).let { it * it } + (a.green - b.green).let { it * it } + (a.blue - b.blue).let { it * it }) > 0.3f
+    val home = hex(l.home.color)
+    var away = hex(l.away.color)
+    if (home != null && away != null && !far(home, away)) away = hex(l.away.alt)?.takeIf { far(home, it) }
+    return home to away
 }
 
 @Composable
@@ -441,7 +459,7 @@ private fun TeamTag(team: Team, modifier: Modifier) {
 
 /** One team's half: rows listed top to bottom, the goalkeeper's row coming in first. */
 @Composable
-private fun Half(rows: List<List<Player>>, events: List<MatchEvent>, team: Team, height: androidx.compose.ui.unit.Dp, home: Boolean, shown: Float, modifier: Modifier) {
+private fun Half(rows: List<List<Player>>, events: List<MatchEvent>, m: Match, kit: Color?, height: androidx.compose.ui.unit.Dp, home: Boolean, shown: Float, modifier: Modifier) {
     Column(modifier.fillMaxWidth().height(height), verticalArrangement = Arrangement.SpaceEvenly) {
         rows.forEachIndexed { i, row ->
             val order = if (home) rows.size - 1 - i else i
@@ -458,7 +476,7 @@ private fun Half(rows: List<List<Player>>, events: List<MatchEvent>, team: Team,
             ) {
                 // The away side faces the other way, so its left flank is on the viewer's right.
                 (if (home) row else row.reversed()).forEach { p ->
-                    PitchPlayer(p, events.filter { sameName(it.player, p.name) }, home, team, Modifier.weight(1f))
+                    PitchPlayer(p, events.filter { sameName(it.player, p.name) }, home, kit, m, Modifier.weight(1f))
                 }
             }
         }
@@ -466,23 +484,25 @@ private fun Half(rows: List<List<Player>>, events: List<MatchEvent>, team: Team,
 }
 
 @Composable
-private fun PitchPlayer(p: Player, mine: List<MatchEvent>, home: Boolean, team: Team, modifier: Modifier) {
+private fun PitchPlayer(p: Player, mine: List<MatchEvent>, home: Boolean, kit: Color?, m: Match, modifier: Modifier) {
     val ctx = LocalContext.current
     val scheme = MaterialTheme.colorScheme
     val goals = mine.count { it.kind == EventKind.GOAL || it.kind == EventKind.PENALTY }
     val red = mine.any { it.kind == EventKind.RED_CARD }
     val gk = TeamSheets.row(p) == 0
-    // Tapping a player searches Google for them.
-    Column(
-        modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Search for ${p.name}") { searchPlayer(ctx, p.name, team) }.padding(vertical = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    // Outfield players wear their team's kit colour (the theme's own colours when ESPN gives none); keepers
+    // stand apart in the tertiary colour, as their kits do. A faint ring keeps a white or black kit visible.
+    val fill = when { gk -> scheme.tertiaryContainer; kit != null -> kit; home -> scheme.primaryContainer; else -> scheme.secondaryContainer }
+    val ink = when { gk -> scheme.onTertiaryContainer; kit != null -> if (kit.luminance() > 0.45f) Color(0xFF1A1A1A) else Color.White; home -> scheme.onPrimaryContainer; else -> scheme.onSecondaryContainer }
+    Column(modifier.padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(44.dp)) {
+            // Only the disc is tappable: it searches Google for this player in this match.
             Surface(
-                // Home in the primary colour, away in the secondary; keepers in the tertiary, as kits set them apart.
-                color = when { gk -> scheme.tertiaryContainer; home -> scheme.primaryContainer; else -> scheme.secondaryContainer },
-                contentColor = when { gk -> scheme.onTertiaryContainer; home -> scheme.onPrimaryContainer; else -> scheme.onSecondaryContainer },
+                onClick = { searchPlayer(ctx, p.name, m) },
+                color = fill,
+                contentColor = ink,
                 shape = CircleShape,
+                border = BorderStroke(1.dp, scheme.onSurface.copy(alpha = 0.16f)),
                 modifier = Modifier.size(38.dp).align(Alignment.Center),
             ) {
                 Box(contentAlignment = Alignment.Center) {

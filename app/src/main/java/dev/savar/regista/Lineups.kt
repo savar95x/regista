@@ -34,7 +34,8 @@ data class Player(
     }
 }
 
-data class Lineup(val starters: List<Player>, val bench: List<Player>)
+/** One team's sheet. [color] and [alt] are the team's kit colours as ESPN gives them (hex, no #), or blank. */
+data class Lineup(val starters: List<Player>, val bench: List<Player>, val color: String = "", val alt: String = "")
 
 /** Both team sheets of a match. */
 data class Lineups(val home: Lineup, val away: Lineup)
@@ -122,7 +123,9 @@ object TeamSheets {
 
     /** Public for the unit tests. Null when either side has no starting eleven. */
     fun parse(json: String): Lineups? {
-        val rosters = JSONObject(json).optJSONArray("rosters").mapObjects { it }
+        val root = JSONObject(json)
+        val rosters = root.optJSONArray("rosters").mapObjects { it }
+        val box = root.optJSONObject("boxscore")?.optJSONArray("teams").mapObjects { it }
         fun side(home: Boolean): Lineup? {
             val r = rosters.firstOrNull { it.optString("homeAway") == if (home) "home" else "away" }
                 ?: rosters.getOrNull(if (home) 0 else 1) ?: return null
@@ -146,10 +149,16 @@ object TeamSheets {
             val starters = players.filter { it.starter }
             if (starters.size < 7) return null
             val order = listOf("GK", "DF", "MF", "FW", "")
+            // Kit colours: the roster's team if it has them, else the box score's team on the same side.
+            val t = r.optJSONObject("team")?.takeIf { it.optString("color").isNotBlank() }
+                ?: (box.firstOrNull { it.optString("homeAway") == if (home) "home" else "away" } ?: box.getOrNull(if (home) 0 else 1))
+                    ?.optJSONObject("team")
             return Lineup(
                 starters = starters.sortedWith(compareBy({ order.indexOf(it.line) }, { it.place })),
                 // Players who came on first, then the rest of the bench.
                 bench = players.filter { !it.starter }.sortedWith(compareBy({ !it.cameOn }, { order.indexOf(it.line) })),
+                color = t?.optString("color").orEmpty(),
+                alt = t?.optString("alternateColor").orEmpty(),
             )
         }
         val home = side(true) ?: return null
