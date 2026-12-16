@@ -1,6 +1,7 @@
 # Changelog
 
 ## [0.9.3] - 2026-12-16
+- Settings → Reminders: the three switches are now one row, "Remind me before kick-off", with 1 day, 1 hour and 5 min side by side; turn on any mix.
 - Settings → Theme: the first option is now called Auto (it follows your phone's light or dark mode).
 
 ## [0.9.2] - 2026-12-16
