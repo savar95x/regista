@@ -3,15 +3,9 @@
 package dev.savar.regista
 
 import androidx.compose.foundation.background
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -53,8 +47,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -325,7 +317,6 @@ private fun ReminderLine(title: String, value: String, active: Boolean) {
 @Composable
 private fun LineupsSection(m: Match, all: List<MatchEvent>) {
     val scope = rememberCoroutineScope()
-    var homeSide by rememberSaveable(m.id) { mutableStateOf(true) }
     val state = TeamSheets.state[m.id] ?: TeamSheets.State.Loading
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 24.dp)) {
         Text(
@@ -347,95 +338,126 @@ private fun LineupsSection(m: Match, all: List<MatchEvent>) {
                 TextButton(onClick = { scope.launch { TeamSheets.load(m, force = true) } }) { Text("Try again") }
             }
             is TeamSheets.State.Ready -> {
-                Segmented(listOf(true, false), homeSide, { if (it) m.home.short.ifBlank { m.home.name } else m.away.short.ifBlank { m.away.name } }, Modifier.fillMaxWidth()) {
-                    homeSide = it
-                }
-                Spacer(Modifier.height(12.dp))
-                // Switching team cross-fades the whole sheet, and the new eleven settle onto the pitch.
-                AnimatedContent(
-                    homeSide,
-                    transitionSpec = { (fadeIn(tween(220)) + scaleIn(tween(220), initialScale = 0.97f)) togetherWith fadeOut(tween(120)) },
-                    label = "lineup",
-                ) { home ->
-                    val lineup = if (home) state.lineups.home else state.lineups.away
-                    val events = all.filter { it.home == home }
-                    Column {
-                        Pitch(lineup.starters, events)
-                        if (lineup.bench.isNotEmpty()) {
-                            Text(
-                                "Substitutes",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 8.dp),
-                            )
-                            PlayerList(lineup.bench, events)
-                        }
-                    }
-                }
+                val homeEvents = all.filter { it.home }
+                val awayEvents = all.filter { !it.home }
+                Pitch(m, state.lineups, homeEvents, awayEvents)
+                Bench(m.home, state.lineups.home.bench, homeEvents)
+                Bench(m.away, state.lineups.away.bench, awayEvents)
             }
         }
     }
 }
 
+@Composable
+private fun Bench(team: Team, bench: List<Player>, events: List<MatchEvent>) {
+    if (bench.isEmpty()) return
+    Row(Modifier.padding(start = 16.dp, top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Crest(team, 18.dp)
+        Spacer(Modifier.width(8.dp))
+        Text(
+            "${team.short.ifBlank { team.name }} substitutes",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    PlayerList(bench, events)
+}
+
+/** How tall one half of the pitch is for this many rows of players: a disc and two lines of name a row. */
+private fun halfHeight(rows: Int) = (rows.coerceAtLeast(4) * 76 + 36).dp
+
 /**
- * The starting eleven on half a pitch, attacking upwards: goalkeeper at the bottom, then defence, midfield and
- * attack in rows as ESPN's positions place them. Each player is a numbered disc with the surname under it, a ball
- * for each goal, a red card, and an arrow if they went off. The pitch markings are drawn in the theme's own
- * outline colour over faint mowing stripes, so it sits in light and dark like the rest of the app.
+ * Both starting elevens on one pitch: the away side in the top half attacking down, the home side in the bottom
+ * half attacking up, each goalkeeper by their own goal and each team in rows as ESPN's positions place them.
+ * Every player is a numbered disc in their team's colour with the surname under it, a ball for each goal, a red
+ * card, and an arrow if they went off. The markings keep a real pitch's proportions to its width and are drawn in
+ * the theme's own outline colour over faint mowing stripes, so it sits in light and dark like the rest of the app.
  */
 @Composable
-private fun Pitch(starters: List<Player>, events: List<MatchEvent>) {
+private fun Pitch(m: Match, lineups: Lineups, homeEvents: List<MatchEvent>, awayEvents: List<MatchEvent>) {
     val scheme = MaterialTheme.colorScheme
-    val rows = remember(starters) { TeamSheets.rows(starters).reversed() }
+    // Rows come defence-first from the goalkeeper; the away half reads goal-down, the home half halfway-down.
+    val away = remember(lineups.away.starters) { TeamSheets.rows(lineups.away.starters) }
+    val home = remember(lineups.home.starters) { TeamSheets.rows(lineups.home.starters).reversed() }
+    val half = halfHeight(maxOf(away.size, home.size))
     val line = scheme.outlineVariant.copy(alpha = 0.55f)
     val stripe = scheme.onSurface.copy(alpha = 0.025f)
-    // Each disc pops in, a row at a time from the goalkeeper up, when the sheet first shows.
-    val shown = remember(starters) { Animatable(0f) }
-    LaunchedEffect(starters) { shown.animateTo(1f, tween(420 + rows.size * 60)) }
+    // Each disc pops in, a row at a time from each goalkeeper towards the halfway line, when the page first shows.
+    val shown = remember(lineups) { Animatable(0f) }
+    LaunchedEffect(lineups) { shown.animateTo(1f, tween(520)) }
     Surface(color = scheme.surfaceContainer, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().aspectRatio(0.8f)) {
+        Box(Modifier.fillMaxWidth()) {
             Canvas(Modifier.matchParentSize()) {
                 val w = size.width
                 val h = size.height
                 val stroke = Stroke(width = 1.5.dp.toPx())
-                val bands = 8
+                val bands = 12
                 for (i in 0 until bands step 2) drawRect(stripe, Offset(0f, h * i / bands), Size(w, h / bands))
-                // Halfway line with the centre circle at the top, then the box, six-yard box, spot and arc below.
+                val mid = h / 2
                 val pad = 12.dp.toPx()
-                drawLine(line, Offset(pad, pad), Offset(w - pad, pad), stroke.width)
-                val r = w * 0.16f
-                drawArc(line, 0f, 180f, false, Offset(w / 2 - r, pad - r), Size(r * 2, r * 2), style = stroke)
-                val boxW = w * 0.62f
-                val boxH = h * 0.15f
-                drawRect(line, Offset((w - boxW) / 2, h - pad - boxH), Size(boxW, boxH), style = stroke)
-                val sixW = w * 0.28f
-                val sixH = h * 0.05f
-                drawRect(line, Offset((w - sixW) / 2, h - pad - sixH), Size(sixW, sixH), style = stroke)
-                val spot = Offset(w / 2, h - pad - boxH * 0.7f)
-                drawCircle(line, 2.dp.toPx(), spot)
-                val arc = w * 0.1f
-                drawArc(line, 218f, 104f, false, Offset(spot.x - arc, spot.y - arc), Size(arc * 2, arc * 2), style = stroke)
+                drawLine(line, Offset(pad, mid), Offset(w - pad, mid), stroke.width)
+                val r = w * 0.135f
+                drawCircle(line, r, Offset(w / 2, mid), style = stroke)
+                drawCircle(line, 2.dp.toPx(), Offset(w / 2, mid))
+                // The box, six-yard box, spot and arc at each end, sized against the width as on a real pitch.
+                val boxW = w * 0.59f
+                val boxH = w * 0.2f
+                val sixW = w * 0.27f
+                val sixH = w * 0.07f
+                val arc = w * 0.11f
+                for (top in listOf(true, false)) {
+                    val goal = if (top) pad else h - pad
+                    val dir = if (top) 1f else -1f
+                    drawRect(line, Offset((w - boxW) / 2, if (top) goal else goal - boxH), Size(boxW, boxH), style = stroke)
+                    drawRect(line, Offset((w - sixW) / 2, if (top) goal else goal - sixH), Size(sixW, sixH), style = stroke)
+                    val spot = Offset(w / 2, goal + dir * boxH * 0.7f)
+                    drawCircle(line, 2.dp.toPx(), spot)
+                    drawArc(line, if (top) 38f else 218f, 104f, false, Offset(spot.x - arc, spot.y - arc), Size(arc * 2, arc * 2), style = stroke)
+                }
             }
-            Column(
-                Modifier.matchParentSize().padding(top = 28.dp, bottom = 30.dp),
-                verticalArrangement = Arrangement.SpaceEvenly,
+            Column(Modifier.fillMaxWidth()) {
+                Half(away, awayEvents, half, home = false, shown.value, Modifier.padding(top = 22.dp, bottom = 10.dp))
+                Half(home, homeEvents, half, home = true, shown.value, Modifier.padding(top = 10.dp, bottom = 24.dp))
+            }
+            TeamTag(m.away, Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 12.dp))
+            TeamTag(m.home, Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 12.dp))
+        }
+    }
+}
+
+@Composable
+private fun TeamTag(team: Team, modifier: Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Crest(team, 16.dp)
+        Spacer(Modifier.width(6.dp))
+        Text(
+            team.short.ifBlank { team.name },
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** One team's half: rows listed top to bottom, the goalkeeper's row coming in first. */
+@Composable
+private fun Half(rows: List<List<Player>>, events: List<MatchEvent>, height: androidx.compose.ui.unit.Dp, home: Boolean, shown: Float, modifier: Modifier) {
+    Column(modifier.fillMaxWidth().height(height), verticalArrangement = Arrangement.SpaceEvenly) {
+        rows.forEachIndexed { i, row ->
+            val order = if (home) rows.size - 1 - i else i
+            val start = order.toFloat() / (rows.size + 2)
+            val t = ((shown - start) / (1f - start)).coerceIn(0f, 1f)
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 4.dp).graphicsLayer {
+                    alpha = t
+                    scaleX = 0.85f + 0.15f * t
+                    scaleY = 0.85f + 0.15f * t
+                    translationY = (1f - t) * (if (home) 12 else -12).dp.toPx()
+                },
+                horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
-                rows.forEachIndexed { i, row ->
-                    // Rows are top (attack) to bottom (goalkeeper); the goalkeeper's row comes in first.
-                    val order = rows.size - 1 - i
-                    val start = order.toFloat() / (rows.size + 2)
-                    val t = ((shown.value - start) / (1f - start)).coerceIn(0f, 1f)
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 4.dp).graphicsLayer {
-                            alpha = t
-                            scaleX = 0.85f + 0.15f * t
-                            scaleY = 0.85f + 0.15f * t
-                            translationY = (1f - t) * 12.dp.toPx()
-                        },
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                    ) {
-                        row.forEach { p -> PitchPlayer(p, events.filter { sameName(it.player, p.name) }, Modifier.weight(1f)) }
-                    }
+                // The away side faces the other way, so its left flank is on the viewer's right.
+                (if (home) row else row.reversed()).forEach { p ->
+                    PitchPlayer(p, events.filter { sameName(it.player, p.name) }, home, Modifier.weight(1f))
                 }
             }
         }
@@ -443,7 +465,7 @@ private fun Pitch(starters: List<Player>, events: List<MatchEvent>) {
 }
 
 @Composable
-private fun PitchPlayer(p: Player, mine: List<MatchEvent>, modifier: Modifier) {
+private fun PitchPlayer(p: Player, mine: List<MatchEvent>, home: Boolean, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     val goals = mine.count { it.kind == EventKind.GOAL || it.kind == EventKind.PENALTY }
     val red = mine.any { it.kind == EventKind.RED_CARD }
@@ -451,8 +473,9 @@ private fun PitchPlayer(p: Player, mine: List<MatchEvent>, modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(44.dp)) {
             Surface(
-                color = if (gk) scheme.tertiaryContainer else scheme.primaryContainer,
-                contentColor = if (gk) scheme.onTertiaryContainer else scheme.onPrimaryContainer,
+                // Home in the primary colour, away in the secondary; keepers in the tertiary, as kits set them apart.
+                color = when { gk -> scheme.tertiaryContainer; home -> scheme.primaryContainer; else -> scheme.secondaryContainer },
+                contentColor = when { gk -> scheme.onTertiaryContainer; home -> scheme.onPrimaryContainer; else -> scheme.onSecondaryContainer },
                 shape = CircleShape,
                 modifier = Modifier.size(38.dp).align(Alignment.Center),
             ) {
