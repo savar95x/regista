@@ -22,8 +22,10 @@ import dev.savar.kit.FontRow
 import dev.savar.kit.FontSample
 import dev.savar.kit.FontSettings
 import dev.savar.kit.KitNavRow
+import dev.savar.kit.KitPad
+import dev.savar.kit.KitIconTitle
+import dev.savar.kit.KitSegmented
 import dev.savar.kit.PureBlackRow
-import dev.savar.kit.ThemeRow
 import dev.savar.kit.TypefaceContent
 import dev.savar.kit.UpdateRow
 
@@ -101,6 +103,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MultiChoiceSegmentedButtonRow
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -197,14 +202,34 @@ fun SettingsScreen(
     Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
             Group("Reminders") {
+                // One row for the three leads: a multi-choice segmented row, like Theme's below.
                 item {
-                    SwitchRow("A day before", s.leadDay, icon = Icons.Rounded.Today) { on -> Store.updateSettings(ctx) { it.copy(leadDay = on) } }
-                }
-                item {
-                    SwitchRow("An hour before", s.leadHour, icon = Icons.Rounded.Schedule) { on -> Store.updateSettings(ctx) { it.copy(leadHour = on) } }
-                }
-                item {
-                    SwitchRow("5 minutes before", s.leadFive, icon = Icons.Rounded.Timer) { on -> Store.updateSettings(ctx) { it.copy(leadFive = on) } }
+                    KitPad {
+                        KitIconTitle(Icons.Rounded.Schedule, "Remind me before kick-off")
+                        Spacer(Modifier.height(12.dp))
+                        val leads = listOf(
+                            Triple("1 day", s.leadDay) { on: Boolean -> Store.updateSettings(ctx) { it.copy(leadDay = on) } },
+                            Triple("1 hour", s.leadHour) { on: Boolean -> Store.updateSettings(ctx) { it.copy(leadHour = on) } },
+                            Triple("5 min", s.leadFive) { on: Boolean -> Store.updateSettings(ctx) { it.copy(leadFive = on) } },
+                        )
+                        MultiChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                            leads.forEachIndexed { i, (label, on, set) ->
+                                SegmentedButton(
+                                    checked = on,
+                                    onCheckedChange = set,
+                                    shape = SegmentedButtonDefaults.itemShape(index = i, count = leads.size),
+                                ) { Text(label, maxLines = 1) }
+                            }
+                        }
+                        if (!s.leadDay && !s.leadHour && !s.leadFive) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "No reminders: pick at least one",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
                 }
                 item {
                     LinkRow(Icons.Rounded.NotificationsActive, "Sound and vibration", "Set for each reminder") {
@@ -238,7 +263,14 @@ fun SettingsScreen(
             }
 
             Group("Look") {
-                item { ThemeRow(ThemePrefs.mode.ordinal) { ThemePrefs.setMode(ctx, ThemeMode.entries[it]) } }
+                // The kit's ThemeRow, but "Auto" instead of "System" (owner, Dec 2026; the kit row is shared, so it's built here).
+                item {
+                    KitPad {
+                        KitIconTitle(Icons.Rounded.DarkMode, "Theme")
+                        Spacer(Modifier.height(12.dp))
+                        KitSegmented(ThemeMode.entries, ThemePrefs.mode, { it.label }) { ThemePrefs.setMode(ctx, it) }
+                    }
+                }
                 item { PureBlackRow(ThemePrefs.pureBlack, enabled = isAppDark()) { ThemePrefs.setPureBlack(ctx, it) } }
                 item {
                     FontRow(AppFont.settings) { page = SettingsPage.FONT }

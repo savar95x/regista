@@ -1,12 +1,16 @@
 # Changelog
 
-## [0.9.3] - 2026-12-16
+## [0.9.4] - 2026-12-16
 - Following: each team shows its next match; tap the team to open it.
 - Unfollowing a team can be undone from the snackbar.
 - Match details: Follow either team with one tap, and Add to calendar (opens your calendar app, pre-filled).
 - Up next: tap the "Next reminder" line to open that match. The bell only appears on matches you've muted, so rows are calmer.
 - "Big games only" teams now read "Big game for Como" instead of "Como · big game".
 - If the first fetch fails, there's a Try again button instead of an endless spinner.
+
+## [0.9.3] - 2026-12-16
+- Settings → Reminders: the three switches are now one row, "Remind me before kick-off", with 1 day, 1 hour and 5 min side by side; turn on any mix.
+- Settings → Theme: the first option is now called Auto (it follows your phone's light or dark mode).
 
 ## [0.9.2] - 2026-12-16
 - Settings looks calmer: Reminders come first, then Reliability, Look, Sync, Data and About.
