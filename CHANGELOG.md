@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.10] - 2026-12-16
+- Fixed a match page that could stay on a loading spinner forever: leaving it before the scorers and line-ups loaded left it stuck for the next visit. It now starts the fetch again.
+- The match page looks a match up on ESPN faster on a slow connection (three requests side by side instead of one after another).
+
 ## [0.9.9] - 2026-12-16
 - Regista now uses Barlow, built into the app, so it shows straight away with no download. Kick-off times and scores use the narrower Barlow Condensed, one weight lighter so it doesn't look heavier than the text around it.
 - Try a font is gone now that Barlow is picked. A typeface chosen on the Font page still works.

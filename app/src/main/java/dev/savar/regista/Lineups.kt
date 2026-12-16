@@ -2,6 +2,7 @@ package dev.savar.regista
 
 import androidx.compose.runtime.mutableStateMapOf
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -60,7 +61,8 @@ object TeamSheets {
         // Keep what we have, unless it's an empty answer for a match that hasn't started (sheets come out later).
         if (!force && (now is State.Ready || now is State.Loading || (now == State.None && m.status == Status.FINISHED))) return
         if (now !is State.Ready) state[m.id] = State.Loading
-        val (found, sheets) = withContext(Dispatchers.IO) {
+        // Leaving the page cancels the fetch: drop the spinner then, or the next visit would wait on it forever.
+        val (found, sheets) = try { withContext(Dispatchers.IO) {
             runCatching {
                 val fd = m.id.startsWith("fd:")
                 // A football-data.org match needs its ESPN twin for an id; a finished ESPN match with no scorers
@@ -73,20 +75,25 @@ object TeamSheets {
                 val espnId = if (fd) twin?.id else m.id
                 twin to (espnId?.let { parse(Http.get("$BASE/${m.comp}/summary?event=$it")) })
             }.getOrNull()?.let { it.first to (it.second?.let { l -> State.Ready(l) } ?: State.None) } ?: (null to State.Failed)
+        } } catch (e: kotlinx.coroutines.CancellationException) {
+            if (state[m.id] == State.Loading) state.remove(m.id)
+            throw e
         }
         if (found != null && found.events.isNotEmpty() && m.events.isEmpty()) events[m.id] = found.events
         state[m.id] = sheets
     }
 
     /** ESPN's copy of [m]: its scoreboard from the day before kick-off to the day after, matched by id or teams. */
-    private fun find(m: Match): Match? {
+    private suspend fun find(m: Match): Match? = kotlinx.coroutines.coroutineScope {
         val day = java.time.Instant.ofEpochMilli(m.kickoff).atZone(java.time.ZoneOffset.UTC).toLocalDate()
         val f = java.time.format.DateTimeFormatter.BASIC_ISO_DATE
         // One day at a time (ESPN's days aren't UTC days); a day that fails is skipped, all three failing is a failure.
+        // Fetched side by side, so a slow connection waits for one request, not three.
         val days = (-1L..1L).map { day.plusDays(it).format(f) }
-            .map { d -> runCatching { Espn.parseScoreboard(m.comp, Http.get("$BASE/${m.comp}/scoreboard?dates=$d")) } }
+            .map { d -> async { runCatching { Espn.parseScoreboard(m.comp, Http.get("$BASE/${m.comp}/scoreboard?dates=$d")) } } }
+            .map { it.await() }
         if (days.all { it.isFailure }) throw days.first().exceptionOrNull()!!
-        return pick(m, days.flatMap { it.getOrDefault(emptyList()) })
+        pick(m, days.flatMap { it.getOrDefault(emptyList()) })
     }
 
     /** Public for the unit tests. Same id, else kick-off within 6 hours and both teams (or failing that one) by name. */
