@@ -1,12 +1,16 @@
 # Changelog
 
-## [0.9.1] - 2026-12-16
+## [0.9.2] - 2026-12-16
 - Following: each team shows its next match; tap the team to open it.
 - Unfollowing a team can be undone from the snackbar.
 - Match details: Follow either team with one tap, and Add to calendar (opens your calendar app, pre-filled).
 - Up next: tap the "Next reminder" line to open that match. The bell only appears on matches you've muted, so rows are calmer.
 - "Big games only" teams now read "Big game for Como" instead of "Como · big game".
 - If the first fetch fails, there's a Try again button instead of an endless spinner.
+
+## [0.9.1] - 2026-12-16
+- Up next: after a quick flick back to the top, match cards no longer go missing and then fly back in late while
+  the day headings stay put.
 
 ## [0.9.0] - 2026-12-16
 - **Results**: a new tab with the scores of last week's finished matches, the same ones Regista reminds you about
