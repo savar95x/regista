@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.6] - 2026-12-16
+- **Simpler match cards**: one line per match, home team, kick-off time (or the final score) in the middle, away team, with the competition and why it's there underneath. The bell on every card is gone; a muted match fades and shows a muted bell.
+- **Match page**: tapping a match now opens a full page instead of a bottom sheet. It shows who scored and when (penalties and own goals marked, red cards too), the venue, why the match is in Regista, Search on Google, the reminders and mute switch before kick-off, and both **line-ups**, starting eleven and bench, with goals and substitutions marked.
+- Line-ups and scorers come from ESPN. Line-ups appear once they're announced (usually about an hour before kick-off); with football-data.org as the source there are none.
+- Back from a match page returns to the same spot in the list. A reminder opens its match's page.
+
 ## [0.9.5] - 2026-12-16
 - Settings → Look → Try a font: a short list to try out (Barlow, Geist, DM Sans, Archivo, Inter, Manrope, Space Grotesk, Outfit, or the system default), each shown in itself; tap one and the whole app switches to it. This is temporary, until one font is picked for good.
 

@@ -114,19 +114,25 @@ private fun Hero(m: Match, now: Long) {
                 textAlign = TextAlign.Center,
             )
             val day = Fmt.dayWord(ctx, m.kickoff, now).replaceFirstChar { it.uppercase() }
-            Text(
-                when {
-                    m.hasScore -> "Full time · $day"
-                    m.status == Status.POSTPONED -> "Postponed"
-                    m.status == Status.CANCELLED -> "Called off"
-                    m.kickoff > now && m.kickoff - now < 24 * 3_600_000L && !m.timeTbd -> "$day · ${Fmt.untilShort(m.kickoff, now)}"
-                    else -> day
-                },
-                style = MaterialTheme.typography.labelLarge,
-                color = if (m.status == Status.POSTPONED || m.status == Status.CANCELLED) scheme.error else scheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 4.dp),
-            )
+            val off = m.status == Status.POSTPONED || m.status == Status.CANCELLED
+            val lines = when {
+                m.hasScore -> listOf("Full time", day)
+                m.status == Status.POSTPONED -> listOf("Postponed")
+                m.status == Status.CANCELLED -> listOf("Called off")
+                m.kickoff > now && m.kickoff - now < 24 * 3_600_000L && !m.timeTbd -> listOf(day, Fmt.untilShort(m.kickoff, now))
+                else -> listOf(day)
+            }
+            Column(Modifier.padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                lines.forEach {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (off) scheme.error else scheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
         FaceOffTeam(m.away, m.won(home = false), Modifier.weight(1f))
     }

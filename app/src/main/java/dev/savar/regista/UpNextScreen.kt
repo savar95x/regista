@@ -72,6 +72,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import kotlinx.coroutines.delay
 
 /** System states that can stop reminders from arriving, re-read on every resume. */
@@ -181,13 +184,13 @@ internal fun MatchRow(m: Match, reasons: List<Reason>, now: Long, muted: Boolean
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .padding(horizontal = 12.dp, vertical = 14.dp)
             .alpha(if (muted) 0.55f else 1f),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Side(m.home, home = true, won = m.won(home = true), modifier = Modifier.weight(1f))
-            Middle(m, now, Modifier.width(96.dp))
+            Middle(m, now, Modifier.width(92.dp))
             Side(m.away, home = false, won = m.won(home = false), modifier = Modifier.weight(1f))
         }
         Spacer(Modifier.height(8.dp))
@@ -212,18 +215,21 @@ internal fun MatchRow(m: Match, reasons: List<Reason>, now: Long, muted: Boolean
 @Composable
 private fun Side(t: Team, home: Boolean, won: Boolean?, modifier: Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (home) Arrangement.End else Arrangement.Start) {
-        if (!home) { Crest(t, 28.dp); Spacer(Modifier.width(10.dp)) }
-        Text(
+        if (!home) { Crest(t, 26.dp); Spacer(Modifier.width(8.dp)) }
+        // One line, shrinking a little for long names ("Real Madrid", "Leverkusen") instead of wrapping.
+        BasicText(
             t.short.ifBlank { t.name },
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = if (won == true) FontWeight.SemiBold else null,
-            color = if (won == false) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-            textAlign = if (home) TextAlign.End else TextAlign.Start,
-            maxLines = 2,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontWeight = if (won == true) FontWeight.SemiBold else null,
+                color = if (won == false) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                textAlign = if (home) TextAlign.End else TextAlign.Start,
+            ),
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = MaterialTheme.typography.bodyLarge.fontSize, stepSize = 0.5.sp),
             modifier = Modifier.weight(1f, fill = false),
         )
-        if (home) { Spacer(Modifier.width(10.dp)); Crest(t, 28.dp) }
+        if (home) { Spacer(Modifier.width(8.dp)); Crest(t, 26.dp) }
     }
 }
 
