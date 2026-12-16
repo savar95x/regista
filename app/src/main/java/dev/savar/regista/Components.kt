@@ -10,6 +10,15 @@ import dev.savar.kit.KitSegmented
 import dev.savar.kit.KitSwitchRow
 import dev.savar.kit.kitTopBarColors
 
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -190,7 +199,8 @@ internal fun Page(
                     if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
                 },
                 scrollBehavior = scroll,
-                windowInsets = WindowInsets(0, 0, 0, 0), // the app's scaffold already pads for the status bar
+                // The bar draws behind the status bar, so the two are always the same colour (also when scrolled).
+                windowInsets = TopAppBarDefaults.windowInsets,
                 actions = actions,
                 colors = kitTopBarColors(black),
             )
@@ -208,4 +218,40 @@ internal fun PageTitle(text: String, modifier: Modifier = Modifier) {
         color = MaterialTheme.colorScheme.onSurface,
         modifier = modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp),
     )
+}
+
+/**
+ * The ⋮ menu at the top right of each tab: Reload (where there's data to reload) and Settings, which is opened
+ * rarely, so it lives here instead of in the bottom bar.
+ */
+@Composable
+internal fun MoreMenu(onSettings: () -> Unit, onReload: (() -> Unit)? = null) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, "More options") }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (onReload != null) DropdownMenuItem(
+                text = { Text(if (Store.syncing) "Updating…" else "Reload") },
+                leadingIcon = { Icon(Icons.Rounded.Refresh, null) },
+                enabled = !Store.syncing,
+                onClick = { open = false; onReload() },
+            )
+            DropdownMenuItem(
+                text = { Text("Settings") },
+                leadingIcon = { Icon(Icons.Outlined.Settings, null) },
+                onClick = { open = false; onSettings() },
+            )
+        }
+    }
+}
+
+/** Searches the web (Google, on most phones) for a match: teams, then the day, so past games find their result. */
+internal fun searchMatch(ctx: Context, m: Match) {
+    val day = java.time.Instant.ofEpochMilli(m.kickoff).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        .format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", java.util.Locale.ENGLISH))
+    val q = "${m.home.name} vs ${m.away.name} $day"
+    val web = Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY, q).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    if (runCatching { ctx.startActivity(web) }.isFailure) {
+        openUrl(ctx, "https://www.google.com/search?q=" + java.net.URLEncoder.encode(q, "UTF-8"))
+    }
 }

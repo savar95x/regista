@@ -18,7 +18,8 @@ import java.time.LocalDate
 
 /**
  * Fetches the next two weeks of fixtures, then reschedules every reminder. Runs every 6 hours (JobScheduler,
- * when online), when the app opens if the data is older than an hour, and on pull-to-refresh.
+ * when online), when the app opens if the data is older than an hour (or a match should have finished since),
+ * and from Reload in the ⋮ menu.
  */
 object Sync {
     private const val JOB_ID = 1001
@@ -42,8 +43,23 @@ object Sync {
     fun syncIfStale(ctx: Context, maxAgeMs: Long = 3_600_000L) {
         Store.load(ctx)
         Drive.syncIfStale(ctx)
-        if (System.currentTimeMillis() - Store.sync.at < maxAgeMs && Store.matches.isNotEmpty()) return
+        val now = System.currentTimeMillis()
+        if (now - Store.sync.at < maxAgeMs && Store.matches.isNotEmpty() && !scoreDue(now)) return
         scope.launch { run(ctx) }
+    }
+
+    /**
+     * True when a match you'd be reminded about should have finished since the last sync (kick-off + 2 h), so
+     * Results gets its score on the next open instead of up to an hour later.
+     */
+    private fun scoreDue(now: Long): Boolean {
+        val last = Store.sync.at
+        if (now - last < 5 * 60_000L) return false
+        val due = Store.matches.filter { m ->
+            val done = m.kickoff + 2 * 3_600_000L
+            done in (last + 1)..now && m.status != Status.FINISHED && m.status != Status.CANCELLED && m.status != Status.POSTPONED
+        }
+        return due.isNotEmpty() && Rules.relevant(due, Store.config()).isNotEmpty()
     }
 
     fun syncNow(ctx: Context): Job = scope.launch { run(ctx) }
@@ -55,7 +71,8 @@ object Sync {
         try {
             val s = Store.settings
             val today = LocalDate.now()
-            val from = today.minusDays(1)
+            // A week back too, for the scores on Results.
+            val from = today.minusDays(Store.RESULT_DAYS.toLong())
             val to = today.plusDays(s.lookAheadDays.toLong())
 
             var error: String? = null

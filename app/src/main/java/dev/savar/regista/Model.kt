@@ -48,12 +48,25 @@ data class Match(
     val venue: String = "",
     val status: Status = Status.SCHEDULED,
     val timeTbd: Boolean = false,
+    /** Final score, set once the match is [Status.FINISHED]; penalty shoot-out score if it went to one. */
+    val homeScore: Int? = null,
+    val awayScore: Int? = null,
+    val homePens: Int? = null,
+    val awayPens: Int? = null,
 ) {
+    val hasScore: Boolean get() = status == Status.FINISHED && homeScore != null && awayScore != null
+
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("comp", comp).put("compName", compName).put("kickoff", kickoff)
         .put("home", home.toJson()).put("away", away.toJson())
         .put("stage", stage).put("stageRank", stageRank).put("venue", venue)
         .put("status", status.name).put("timeTbd", timeTbd)
+        .also { o ->
+            homeScore?.let { o.put("homeScore", it) }
+            awayScore?.let { o.put("awayScore", it) }
+            homePens?.let { o.put("homePens", it) }
+            awayPens?.let { o.put("awayPens", it) }
+        }
 
     companion object {
         fun fromJson(o: JSONObject) = Match(
@@ -68,9 +81,22 @@ data class Match(
             venue = o.optString("venue"),
             status = Status.entries.firstOrNull { it.name == o.optString("status") } ?: Status.SCHEDULED,
             timeTbd = o.optBoolean("timeTbd"),
+            homeScore = o.optIntOrNull("homeScore"),
+            awayScore = o.optIntOrNull("awayScore"),
+            homePens = o.optIntOrNull("homePens"),
+            awayPens = o.optIntOrNull("awayPens"),
         )
+
+        /**
+         * The one order for fixtures: kick-off, then competition (as listed in [Comps.all]), then home team, then id.
+         * Matches that kick off together keep their places from one sync to the next.
+         */
+        val ORDER: Comparator<Match> = compareBy<Match>({ it.kickoff }, { Comps.order(it.comp) }, { Names.norm(it.home.name) }, { it.id })
     }
 }
+
+internal fun JSONObject.optIntOrNull(name: String): Int? =
+    if (has(name) && !isNull(name)) runCatching { getInt(name) }.getOrNull() else null
 
 enum class FollowMode { ALL, BIG }
 

@@ -169,5 +169,5 @@ object Rules {
 
     fun relevant(matches: List<Match>, cfg: RuleConfig): List<Pair<Match, List<Reason>>> =
         matches.mapNotNull { m -> reasons(m, cfg).takeIf { it.isNotEmpty() }?.let { m to it } }
-            .sortedBy { it.first.kickoff }
+            .sortedWith(compareBy(Match.ORDER) { it.first })
 }

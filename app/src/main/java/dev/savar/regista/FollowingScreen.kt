@@ -76,9 +76,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-fun FollowingScreen(onSearch: () -> Unit, onBigSettings: () -> Unit, onLeagues: () -> Unit, onLeague: (String) -> Unit) {
+fun FollowingScreen(onSearch: () -> Unit, onBigSettings: () -> Unit, onLeagues: () -> Unit, onLeague: (String) -> Unit, onSettings: () -> Unit) {
     val ctx = LocalContext.current
-    Page("Following") { pad ->
+    Page("Following", actions = { MoreMenu(onSettings) }) { pad ->
     Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
             Column {

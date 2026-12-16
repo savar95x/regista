@@ -25,13 +25,17 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Scoreboard
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.rounded.Event
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Scoreboard
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material3.Icon
@@ -67,8 +71,8 @@ class RegistaApp : Application() {
 
 enum class Tab(val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
     UP_NEXT("Up next", Icons.Outlined.Event, Icons.Rounded.Event),
+    RESULTS("Results", Icons.Outlined.Scoreboard, Icons.Rounded.Scoreboard),
     FOLLOWING("Following", Icons.Outlined.StarOutline, Icons.Rounded.Star),
-    SETTINGS("Settings", Icons.Outlined.Settings, Icons.Rounded.Settings),
 }
 
 class MainActivity : ComponentActivity() {
@@ -107,6 +111,7 @@ fun RegistaRoot(
     startTab: Tab = Tab.UP_NEXT,
     startBig: Boolean = false,
     startSub: String? = null,
+    startSettings: Boolean = false,
     previewHealth: Health? = null,
 ) {
     val ctx = LocalContext.current
@@ -117,6 +122,10 @@ fun RegistaRoot(
     fun push(page: String) { stack = (subPages + page).joinToString("|") }
     fun pop() { stack = subPages.dropLast(1).joinToString("|") }
     var search by remember { mutableStateOf<SearchPurpose?>(null) }
+    // Settings opens from the ⋮ menu on any tab, over it; back (or a tab) closes it.
+    var settingsOpen by rememberSaveable { mutableStateOf(startSettings) }
+    val openSettings = { settingsOpen = true }
+    val reload = { Sync.syncNow(ctx); Unit }
     var health by remember { mutableStateOf(previewHealth ?: readHealth(ctx)) }
     val prefs = remember { ctx.getSharedPreferences("ui", Context.MODE_PRIVATE) }
     var batteryDismissed by remember { mutableStateOf(prefs.getBoolean("battery_dismissed", false)) }
@@ -165,16 +174,20 @@ fun RegistaRoot(
     val onSubPage = tab == Tab.FOLLOWING && subPages.isNotEmpty()
     BackHandler(enabled = onSubPage) { pop() }
     BackHandler(enabled = !onSubPage && tab != Tab.UP_NEXT) { tab = Tab.UP_NEXT }
+    BackHandler(enabled = settingsOpen) { settingsOpen = false } // registered last, so it goes first
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
+        // No top inset: each page's top bar draws behind the status bar, so they share a colour.
+        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
         bottomBar = {
             NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                 Tab.entries.forEach { t ->
                     NavigationBarItem(
-                        selected = tab == t,
+                        selected = tab == t && !settingsOpen,
                         onClick = {
-                            if (tab == t && t == Tab.FOLLOWING) stack = ""
+                            if (tab == t && t == Tab.FOLLOWING && !settingsOpen) stack = ""
+                            settingsOpen = false
                             tab = t
                         },
                         icon = { Icon(if (tab == t) t.selectedIcon else t.icon, contentDescription = null) },
@@ -185,7 +198,11 @@ fun RegistaRoot(
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            val page = if (onSubPage) subPages.last() else tab.name
+            val page = when {
+                settingsOpen -> "settings"
+                onSubPage -> subPages.last()
+                else -> tab.name
+            }
             AnimatedContent(page, transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "tab") { p ->
                 when (p) {
                     Tab.UP_NEXT.name -> UpNextScreen(
@@ -201,16 +218,20 @@ fun RegistaRoot(
                         onFollow = { tab = Tab.FOLLOWING; search = SearchPurpose.FOLLOW },
                         openMatch = openMatch,
                         onMatchOpened = onMatchOpened,
+                        onReload = reload,
+                        onSettings = openSettings,
                     )
+                    Tab.RESULTS.name -> ResultsScreen(onReload = reload, onSettings = openSettings)
                     Tab.FOLLOWING.name -> FollowingScreen(
                         onSearch = { search = SearchPurpose.FOLLOW },
                         onBigSettings = { push("big") },
                         onLeagues = { push("leagues") },
                         onLeague = { push("league:$it") },
+                        onSettings = openSettings,
                     )
                     "big" -> BigSettingsPage(onBack = { pop() }, onAddBig = { search = SearchPurpose.BIG })
                     "leagues" -> LeaguesPage(onBack = { pop() }, onOpen = { push("league:$it") })
-                    Tab.SETTINGS.name -> SettingsScreen(health, fixNotifications, fixExact, fixBattery)
+                    "settings" -> SettingsScreen(health, fixNotifications, fixExact, fixBattery, onBack = { settingsOpen = false })
                     else -> LeaguePage(p.removePrefix("league:"), onBack = { pop() })
                 }
             }
@@ -220,5 +241,5 @@ fun RegistaRoot(
     search?.let { purpose -> TeamSearchSheet(purpose) { search = null } }
 
     // A tap on a reminder opens Up next with that match's sheet.
-    androidx.compose.runtime.LaunchedEffect(openMatch) { if (openMatch != null) tab = Tab.UP_NEXT }
+    androidx.compose.runtime.LaunchedEffect(openMatch) { if (openMatch != null) { settingsOpen = false; tab = Tab.UP_NEXT } }
 }

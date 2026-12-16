@@ -75,6 +75,9 @@ object Espn {
                 else -> Status.SCHEDULED
             }
             val notes = comp.optJSONArray("notes").mapObjects { it.optString("headline").takeIf { h -> h.isNotBlank() } }
+            fun score(o: JSONObject?) = o?.optString("score")?.trim()?.toIntOrNull()
+            fun pens(o: JSONObject?) = o?.optString("shootoutScore")?.trim()?.toIntOrNull()
+            val final = status == Status.FINISHED
             val seasonSlug = e.optJSONObject("season")?.optString("slug").orEmpty()
             val stageText = notes.firstOrNull().orEmpty()
             val rank = maxOf(Comps.stageRank(stageText), Comps.stageRank(seasonSlug))
@@ -90,6 +93,10 @@ object Espn {
                 venue = comp.optJSONObject("venue")?.optString("fullName").orEmpty(),
                 status = status,
                 timeTbd = comp.has("timeValid") && !comp.optBoolean("timeValid", true),
+                homeScore = if (final) score(homeO) else null,
+                awayScore = if (final) score(awayO) else null,
+                homePens = if (final) pens(homeO) else null,
+                awayPens = if (final) pens(awayO) else null,
             )
         }
     }
@@ -232,6 +239,17 @@ object FootballData {
             }
             val st = m.optString("status")
             val stage = m.optString("stage")
+            val final = st == "FINISHED" || st == "AWARDED"
+            val score = m.optJSONObject("score")
+            val full = score?.optJSONObject("fullTime")
+            val pens = score?.optJSONObject("penalties")
+            // With a shoot-out, fullTime counts the penalties too: the match score is regular + extra time.
+            val shootout = score?.optString("duration") == "PENALTY_SHOOTOUT" && pens?.optIntOrNull("home") != null
+            fun goals(side: String): Int? = if (!shootout) full?.optIntOrNull(side) else {
+                val r = score?.optJSONObject("regularTime")?.optIntOrNull(side)
+                val x = score?.optJSONObject("extraTime")?.optIntOrNull(side) ?: 0
+                r?.plus(x) ?: full?.optIntOrNull(side)?.minus(pens?.optIntOrNull(side) ?: 0)
+            }
             Match(
                 id = "fd:" + m.optString("id"),
                 comp = slug,
@@ -249,6 +267,10 @@ object FootballData {
                     "CANCELLED" -> Status.CANCELLED
                     else -> Status.SCHEDULED
                 },
+                homeScore = if (final) goals("home") else null,
+                awayScore = if (final) goals("away") else null,
+                homePens = if (final && shootout) pens?.optIntOrNull("home") else null,
+                awayPens = if (final && shootout) pens?.optIntOrNull("away") else null,
             )
         }
     }

@@ -39,6 +39,7 @@ object Fmt {
         return when (ChronoUnit.DAYS.between(date(now), d)) {
             0L -> "Today"
             1L -> "Tomorrow"
+            -1L -> "Yesterday"
             else -> DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.getDefault()).format(d)
         }
     }

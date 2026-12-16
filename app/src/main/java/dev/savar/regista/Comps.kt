@@ -70,6 +70,10 @@ object Comps {
     )
 
     private val bySlug = all.associateBy { it.slug }
+    private val index = all.withIndex().associate { (i, c) -> c.slug to i }
+
+    /** Position in [all], for a stable order of matches that kick off together; unknown competitions go last. */
+    fun order(slug: String) = index[slug] ?: all.size
 
     fun name(slug: String, fallback: String = slug) = bySlug[slug]?.name ?: fallback
     fun shortName(slug: String, fallback: String = slug) = bySlug[slug]?.short ?: fallback

@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.9.0] - 2026-12-16
+- **Results**: a new tab with the scores of last week's finished matches, the same ones Regista reminds you about
+  (penalty shoot-outs show the shoot-out score too). A match that ended in the last couple of hours shows its
+  score on Up next as well.
+- **Search on Google** in every match's sheet, to look a match up (teams and date).
+- **⋮ menu** at the top right: Reload and Settings. Settings left the bottom bar, and pull-to-refresh is gone.
+- Matches that kick off at the same time keep their order from one reload to the next.
+- The status bar now matches the top bar when you scroll (in dark mode without pure black, and in light mode).
+- Following a team or a whole league shows its matches on Up next straight away, from the fixtures already on
+  your phone (nothing downloads again).
+
 ## [0.8.0] - 2026-12-16
 - **Follow whole leagues**: Following → Follow a league lists the big five, Primeira Liga, Eredivisie, the Scottish
   Premiership and the three European cups. The + on a league gives you reminders for every one of its matches.

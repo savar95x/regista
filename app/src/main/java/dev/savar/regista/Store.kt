@@ -154,6 +154,25 @@ object Store {
             .also { upNextCache = Triple(inputs, minute, it) }
     }
 
+    @Volatile private var resultsCache: Triple<List<Any?>, Long, List<Pair<Match, List<Reason>>>>? = null
+
+    /**
+     * Finished matches from the last [RESULT_DAYS] days that you'd have been reminded about (the same rules as
+     * Up next), with their scores. Days newest first; within a day, in kick-off order.
+     */
+    fun results(now: Long = System.currentTimeMillis()): List<Pair<Match, List<Reason>>> {
+        val cfg = config()
+        val inputs = listOf(matches, cfg)
+        val minute = now / 60_000
+        resultsCache?.let { (k, m, v) -> if (m == minute && k[0] === inputs[0] && k[1] === inputs[1]) return v }
+        val since = now - RESULT_DAYS * 86_400_000L
+        return Rules.relevant(matches.filter { it.hasScore && it.kickoff in since..now }, cfg)
+            .sortedWith(compareByDescending<Pair<Match, List<Reason>>> { Fmt.dayKey(it.first.kickoff) }.thenComparator { a, b -> Match.ORDER.compare(a.first, b.first) })
+            .also { resultsCache = Triple(inputs, minute, it) }
+    }
+
+    const val RESULT_DAYS = 7
+
     // ---------------------------------------------------------------- mutations (persist + reschedule)
 
     // Alarm work happens off the main thread so switches and buttons respond instantly.
@@ -290,7 +309,7 @@ object Store {
     // ---------------------------------------------------------------- sync results
 
     fun saveMatches(list: List<Match>, source: String) {
-        matches = list.sortedBy { it.kickoff }
+        matches = list.sortedWith(Match.ORDER)
         writeAtomic("matches.json", matches.toJsonArray { it.toJson() }.toString())
         // Forget mutes for matches that are gone.
         val ids = list.mapTo(HashSet()) { it.id }
