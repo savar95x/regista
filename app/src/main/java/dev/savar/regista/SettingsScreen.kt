@@ -214,7 +214,7 @@ fun SettingsScreen(
                         1 -> "${picked[0]} before kick-off"
                         else -> picked.dropLast(1).joinToString(", ") + " and ${picked.last()} before kick-off"
                     }
-                    KitNavRow("Reminders", summary, Icons.Rounded.Schedule, onClick = { leadDialog = true })
+                    KitNavRow("Remind me", summary, Icons.Rounded.Schedule, onClick = { leadDialog = true })
                 }
                 item {
                     LinkRow(Icons.Rounded.NotificationsActive, "Sound and vibration", "Set for each reminder") {
