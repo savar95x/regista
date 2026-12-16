@@ -166,6 +166,58 @@ class RulesTest {
         assertEquals(list["3"], Match.fromJson(list["3"]!!.toJson()))
     }
 
+    @Test fun parseEspnGoalsAndCards() {
+        val json = """{"events":[{"id":"9","date":"2026-12-13T15:00Z","competitions":[{
+            "status":{"type":{"name":"STATUS_FULL_TIME","state":"post","completed":true}},
+            "competitors":[
+              {"homeAway":"home","score":"2","team":{"id":"359","displayName":"Arsenal"}},
+              {"homeAway":"away","score":"1","team":{"id":"349","displayName":"AFC Bournemouth"}}],
+            "details":[
+              {"type":{"id":"98","text":"Penalty - Scored"},"clock":{"displayValue":"9'"},"team":{"id":"359"},"scoringPlay":true,"penaltyKick":true,
+               "athletesInvolved":[{"displayName":"Kai Havertz","shortName":"K. Havertz"}]},
+              {"type":{"id":"94","text":"Yellow Card"},"clock":{"displayValue":"20'"},"team":{"id":"349"},"yellowCard":true,
+               "athletesInvolved":[{"displayName":"James Hill"}]},
+              {"type":{"id":"137","text":"Goal - Header"},"clock":{"displayValue":"32'"},"team":{"id":"349"},"scoringPlay":true,
+               "athletesInvolved":[{"displayName":"James Hill","shortName":"J. Hill"}]},
+              {"type":{"id":"93","text":"Red Card"},"clock":{"displayValue":"70'"},"team":{"id":"349"},"redCard":true,
+               "athletesInvolved":[{"displayName":"Tyler Adams"}]},
+              {"type":{"id":"70","text":"Goal"},"clock":{"displayValue":"90'+3'"},"team":{"id":"359"},"scoringPlay":true,"ownGoal":true,
+               "athletesInvolved":[{"displayName":"Marcos Senesi"}]}]}]}]}"""
+        val m = Espn.parseScoreboard(Comps.EPL, json).single()
+        assertEquals(4, m.events.size) // the yellow card is left out
+        assertEquals(MatchEvent("9'", true, EventKind.PENALTY, "K. Havertz"), m.events[0])
+        assertEquals(MatchEvent("32'", false, EventKind.GOAL, "J. Hill"), m.events[1])
+        assertEquals(EventKind.RED_CARD, m.events[2].kind)
+        assertEquals(MatchEvent("90'+3'", true, EventKind.OWN_GOAL, "Marcos Senesi"), m.events[3])
+        assertEquals(m, Match.fromJson(m.toJson())) // survives the cache
+    }
+
+    @Test fun teamSheets() {
+        fun p(name: String, n: String, pos: String, starter: Boolean, place: Int = 0, on: Boolean = false, off: Boolean = false) =
+            """{"starter":$starter,"jersey":"$n","subbedIn":$on,"subbedOut":$off,"formationPlace":"$place",
+               "athlete":{"displayName":"$name"},"position":{"abbreviation":"$pos"}}"""
+        val eleven = { pre: String -> listOf(
+            p("$pre Striker", "9", "F", true, 9), p("$pre Keeper", "1", "G", true, 1, off = false),
+            p("$pre Left Back", "3", "LB", true, 3), p("$pre Centre Back", "5", "CD-L", true, 5),
+            p("$pre Other Back", "6", "CD-R", true, 6), p("$pre Right Back", "2", "RB", true, 2),
+            p("$pre Holder", "4", "DM", true, 4), p("$pre Ten", "10", "AM", true, 10, off = true),
+            p("$pre Eight", "8", "CM-R", true, 8), p("$pre Winger", "7", "RW", true, 7), p("$pre Left Mid", "11", "LM", true, 11),
+            p("$pre Unused", "13", "G", false), p("$pre Super Sub", "20", "F", false, on = true),
+        ).joinToString(",") }
+        val json = """{"rosters":[{"homeAway":"home","roster":[${eleven("Home")}]},{"homeAway":"away","roster":[${eleven("Away")}]}]}"""
+        val l = assertNotNullAnd(TeamSheets.parse(json))
+        assertEquals(11, l.home.starters.size)
+        assertEquals(listOf("GK", "DF", "DF", "DF", "DF", "MF", "MF", "MF", "MF", "FW", "FW"), l.home.starters.map { it.line })
+        assertEquals("Home Keeper", l.home.starters.first().name)
+        assertEquals("Home Super Sub", l.home.bench.first().name) // came on, so first on the bench
+        assertTrue(l.away.starters.first { it.name == "Away Ten" }.wentOff)
+        assertNull(TeamSheets.parse("""{"rosters":[]}"""))
+        assertTrue(sameName("K. Havertz", "Kai Havertz"))
+        assertTrue(!sameName("K. Havertz", "Kai Rice"))
+    }
+
+    private fun <T> assertNotNullAnd(x: T?): T { assertNotNull(x); return x!! }
+
     @Test fun sameKickoffKeepsItsOrder() {
         val k = System.currentTimeMillis()
         val a = Match("9", Comps.EPL, "Premier League", k, liverpool, atletico)

@@ -1,18 +1,13 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 
 package dev.savar.regista
 
 import dev.savar.kit.UpdateCard
 
-import android.content.Context
-import android.content.Intent
-import android.provider.CalendarContract
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -31,7 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BatteryAlert
-import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
@@ -78,6 +72,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import kotlinx.coroutines.delay
 
 /** System states that can stop reminders from arriving, re-read on every resume. */
@@ -92,8 +89,7 @@ fun UpNextScreen(
     onFixBattery: () -> Unit,
     onDismissBattery: () -> Unit,
     onFollow: () -> Unit,
-    openMatch: String?,
-    onMatchOpened: () -> Unit,
+    onOpenMatch: (String) -> Unit,
     onReload: () -> Unit,
     onSettings: () -> Unit,
 ) {
@@ -105,8 +101,6 @@ fun UpNextScreen(
     // fixtures already on the phone: nothing is downloaded again.
     val entries = remember(Store.matches, Store.follows, Store.leagues, Store.bigTeams, Store.muted, Store.settings, Store.eloRanks, Store.nationRanks, now) { Store.upNext(now) }
     val upcoming = entries.filter { it.first.kickoff > now - 150 * 60_000L }
-    var selected by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(openMatch) { if (openMatch != null) { selected = openMatch; onMatchOpened() } }
 
     Page("Up next", actions = { MoreMenu(onSettings, onReload) }) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -115,7 +109,7 @@ fun UpNextScreen(
                 // the top of a lazy list can misplace the rows after a fling.
                 Column {
                     ReloadingBar()
-                    NextReminderLine(now) { selected = it }
+                    NextReminderLine(now, onOpenMatch)
                     UpdateCard(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 }
             }
@@ -151,7 +145,7 @@ fun UpNextScreen(
                                 // title expanded after a fling to the top, leaving cards missing and then flying in late.
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 1.dp).fillMaxWidth().animateItem(placementSpec = null),
                             ) {
-                                MatchRow(m, reasons, now, muted = m.id in Store.muted) { selected = m.id }
+                                MatchRow(m, reasons, now, muted = m.id in Store.muted) { onOpenMatch(m.id) }
                             }
                         }
                     }
@@ -160,9 +154,6 @@ fun UpNextScreen(
             item { SyncFooter() }
         }
     }
-
-    val sel = selected?.let { id -> entries.firstOrNull { it.first.id == id } ?: Store.matches.firstOrNull { it.id == id }?.let { it to emptyList() } }
-    if (sel != null) MatchSheet(sel.first, sel.second) { selected = null }
 }
 
 @Composable
@@ -198,43 +189,33 @@ private fun NextReminderLine(now: Long, onOpen: (String) -> Unit) {
     }
 }
 
+/**
+ * A match card: one face-off line (home name and crest, kick-off time or final score in the middle, away crest
+ * and name) over one quiet line saying why it's here. A muted match fades and says so; the others need no bell,
+ * since everything on Up next reminds you.
+ */
 @Composable
 internal fun MatchRow(m: Match, reasons: List<Reason>, now: Long, muted: Boolean, onClick: () -> Unit) {
-    val ctx = LocalContext.current
     val scheme = MaterialTheme.colorScheme
-    Row(
+    Column(
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .padding(horizontal = 12.dp, vertical = 14.dp)
             .alpha(if (muted) 0.55f else 1f),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(Modifier.width(84.dp)) {
-            when {
-                m.hasScore -> {
-                    Text("FT", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(Fmt.time(ctx, m.kickoff), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
-                }
-                m.status == Status.LIVE || (m.kickoff <= now && m.status == Status.SCHEDULED) -> LivePill()
-                m.status == Status.POSTPONED -> Text("Postponed", style = MaterialTheme.typography.labelLarge, color = scheme.error)
-                m.timeTbd -> Text("TBD", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                else -> {
-                    Text(
-                        Fmt.time(ctx, m.kickoff),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        textDecoration = if (m.status == Status.POSTPONED) TextDecoration.LineThrough else null,
-                    )
-                    if (m.kickoff - now < 24 * 3_600_000L) {
-                        Text(Fmt.untilShort(m.kickoff, now), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
-                    }
-                }
-            }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Side(m.home, home = true, won = m.won(home = true), modifier = Modifier.weight(1f))
+            Middle(m, now, Modifier.width(92.dp))
+            Side(m.away, home = false, won = m.won(home = false), modifier = Modifier.weight(1f))
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            TeamLine(m.home, if (m.hasScore) m.homeScore else null, m.homePens, won = m.won(home = true))
-            TeamLine(m.away, if (m.hasScore) m.awayScore else null, m.awayPens, won = m.won(home = false))
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (muted) {
+                Icon(Icons.Rounded.NotificationsOff, "Muted", tint = scheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(6.dp))
+            }
             Text(
                 // A followed league already says the competition: "Following LaLiga", not "LaLiga · Following LaLiga".
                 listOfNotNull(m.compName.takeUnless { reasons.firstOrNull() is Reason.League }, reasons.firstOrNull()?.label).joinToString("  ·  "),
@@ -244,53 +225,66 @@ internal fun MatchRow(m: Match, reasons: List<Reason>, now: Long, muted: Boolean
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        // Reminders are the default, so only the exception gets an icon.
-        if (muted && !m.hasScore) {
-            Spacer(Modifier.width(8.dp))
-            Icon(Icons.Rounded.NotificationsOff, contentDescription = "Muted", tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+    }
+}
+
+/** One side of the face-off: name next to the crest, the crest on the inside, the winner in bold. */
+@Composable
+private fun Side(t: Team, home: Boolean, won: Boolean?, modifier: Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (home) Arrangement.End else Arrangement.Start) {
+        if (!home) { Crest(t, 26.dp); Spacer(Modifier.width(8.dp)) }
+        // One line, shrinking a little for long names ("Real Madrid", "Leverkusen") instead of wrapping.
+        BasicText(
+            t.short.ifBlank { t.name },
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontWeight = if (won == true) FontWeight.SemiBold else null,
+                color = if (won == false) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                textAlign = if (home) TextAlign.End else TextAlign.Start,
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = MaterialTheme.typography.bodyLarge.fontSize, stepSize = 0.5.sp),
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (home) { Spacer(Modifier.width(8.dp)); Crest(t, 26.dp) }
+    }
+}
+
+/** The middle of a card: the score once it's over, otherwise the kick-off time (and how long until, today). */
+@Composable
+private fun Middle(m: Match, now: Long, modifier: Modifier) {
+    val ctx = LocalContext.current
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        when {
+            m.hasScore -> {
+                Text("${m.homeScore} – ${m.awayScore}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(
+                    if (m.homePens != null && m.awayPens != null) "${m.homePens}–${m.awayPens} pens" else "FT",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+            m.status == Status.LIVE || (m.kickoff <= now && m.status == Status.SCHEDULED) -> LivePill()
+            m.status == Status.POSTPONED -> Text("Postponed", style = MaterialTheme.typography.labelLarge, color = scheme.error)
+            m.status == Status.CANCELLED -> Text("Called off", style = MaterialTheme.typography.labelLarge, color = scheme.error)
+            m.timeTbd -> Text("TBD", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            else -> {
+                Text(Fmt.time(ctx, m.kickoff), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                if (m.kickoff - now < 24 * 3_600_000L) {
+                    Text(Fmt.untilShort(m.kickoff, now), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                }
+            }
         }
     }
 }
 
 /** Who won, for bold: true/false for this side, null for a draw (a shoot-out decides it) or no score. */
-private fun Match.won(home: Boolean): Boolean? {
+internal fun Match.won(home: Boolean): Boolean? {
     if (!hasScore) return null
     val (a, b) = if (homeScore != awayScore) homeScore!! to awayScore!! else (homePens ?: return null) to (awayPens ?: return null)
     if (a == b) return null
     return if (home) a > b else b > a
-}
-
-@Composable
-private fun TeamLine(t: Team, score: Int? = null, pens: Int? = null, won: Boolean? = null) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Crest(t, 24.dp)
-        Spacer(Modifier.width(10.dp))
-        Text(
-            t.name,
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = if (won == true) FontWeight.SemiBold else null,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        if (score != null) {
-            Spacer(Modifier.width(8.dp))
-            if (pens != null) Text(
-                "($pens)",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(end = 6.dp),
-            )
-            Text(
-                score.toString(),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = if (won == false) FontWeight.Normal else FontWeight.SemiBold,
-                color = if (won == false) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.End,
-                modifier = Modifier.widthIn(min = 20.dp),
-            )
-        }
-    }
 }
 
 /** A thin wavy line under the title while fixtures reload (Reload in the ⋮ menu, or on opening the app). */
@@ -302,7 +296,7 @@ internal fun ReloadingBar() {
 }
 
 @Composable
-private fun LivePill() {
+internal fun LivePill() {
     Surface(color = MaterialTheme.colorScheme.errorContainer, shape = CircleShape) {
         Text(
             "Live",
@@ -428,176 +422,5 @@ private fun SyncFooter() {
                 modifier = Modifier.padding(horizontal = 32.dp, vertical = 4.dp),
             )
         }
-    }
-}
-
-/** Match details: the face-off, why it's here, when each reminder fires, and a mute switch. */
-@Composable
-fun MatchSheet(m: Match, reasons: List<Reason>, onDismiss: () -> Unit) {
-    val ctx = LocalContext.current
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val muted = m.id in Store.muted
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 24.dp).animateContentSize()) {
-            Text(
-                listOfNotNull(m.compName, m.stage.takeIf { it.isNotBlank() }).joinToString(" · "),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-            )
-            Spacer(Modifier.height(20.dp))
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                FaceOffTeam(m.home, Modifier.weight(1f))
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 8.dp)) {
-                    Text(
-                        when {
-                            m.hasScore -> "${m.homeScore} – ${m.awayScore}"
-                            m.timeTbd -> "TBD"
-                            else -> Fmt.time(ctx, m.kickoff)
-                        },
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    if (m.hasScore && m.homePens != null && m.awayPens != null) Text(
-                        "${m.homePens} – ${m.awayPens} on penalties",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        (if (m.hasScore) "Full time · " else "") + Fmt.dayWord(ctx, m.kickoff).replaceFirstChar { it.uppercase() },
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                FaceOffTeam(m.away, Modifier.weight(1f))
-            }
-            if (m.venue.isNotBlank()) {
-                Text(
-                    m.venue,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp, start = 24.dp, end = 24.dp),
-                )
-            }
-            if (reasons.isNotEmpty()) {
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                ) {
-                    reasons.take(3).forEach { r ->
-                        Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = CircleShape) {
-                            Text(
-                                r.label,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            )
-                        }
-                    }
-                }
-            }
-            FlowRow(
-                Modifier.fillMaxWidth().padding(top = 20.dp, start = 16.dp, end = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (!m.hasScore && !m.timeTbd && m.kickoff > System.currentTimeMillis()) {
-                    FilledTonalButton(onClick = { addToCalendar(ctx, m) }) {
-                        Icon(Icons.Rounded.EventAvailable, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Add to calendar")
-                    }
-                }
-                FilledTonalButton(onClick = { searchMatch(ctx, m) }) {
-                    Icon(Icons.Rounded.Search, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Search on Google")
-                }
-            }
-            // Once it's over there's nothing left to remind you about.
-            if (!m.hasScore) {
-            Spacer(Modifier.height(24.dp))
-            Column(Modifier.padding(horizontal = 16.dp)) {
-                Group("Reminders") {
-                    val s = Store.settings
-                    Lead.entries.filter { it.enabled(s) }.forEach { lead ->
-                        item {
-                            val at = m.kickoff - lead.ms
-                            val past = at <= System.currentTimeMillis()
-                            ReminderLine(
-                                lead.channelName.replaceFirstChar { it.uppercase() },
-                                when {
-                                    m.timeTbd -> "When the time is set"
-                                    past -> "Passed"
-                                    else -> "${Fmt.dayWord(ctx, at).replaceFirstChar { it.uppercase() }}, ${Fmt.time(ctx, at)}"
-                                },
-                                active = !past && !muted,
-                            )
-                        }
-                    }
-                    item {
-                        SwitchRow(
-                            "Remind me about this match",
-                            checked = !muted,
-                            icon = Icons.Rounded.Notifications,
-                        ) { on -> Store.setMuted(ctx, m.id, !on) }
-                    }
-                }
-            }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FaceOffTeam(t: Team, modifier: Modifier) {
-    val ctx = LocalContext.current
-    val follow = Store.follows.firstOrNull { (it.team.id.isNotEmpty() && it.team.id == t.id) || it.team.key == t.key }
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Crest(t, 64.dp)
-        Spacer(Modifier.height(10.dp))
-        Text(
-            t.name,
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.height(6.dp))
-        // Follow straight from a match you found through big matches; tap again to unfollow.
-        Chip(
-            selected = follow != null,
-            onClick = { if (follow != null) Store.unfollow(ctx, follow.team) else Store.follow(ctx, t) },
-        ) { Text(if (follow != null) "Following" else "Follow") }
-    }
-}
-
-/** Opens the calendar app's new-event screen, pre-filled; nothing is written without the user saving it. */
-private fun addToCalendar(ctx: Context, m: Match) {
-    val intent = Intent(Intent.ACTION_INSERT)
-        .setData(CalendarContract.Events.CONTENT_URI)
-        .putExtra(CalendarContract.Events.TITLE, "${m.home.name} vs ${m.away.name}")
-        .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, m.kickoff)
-        .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, m.kickoff + 2 * 3_600_000L)
-        .putExtra(CalendarContract.Events.EVENT_LOCATION, m.venue)
-        .putExtra(CalendarContract.Events.DESCRIPTION, listOfNotNull(m.compName, m.stage.takeIf { it.isNotBlank() }).joinToString(" · "))
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    runCatching { ctx.startActivity(intent) }
-}
-
-@Composable
-private fun ReminderLine(title: String, value: String, active: Boolean) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Text(
-            value,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }

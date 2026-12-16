@@ -76,14 +76,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-fun FollowingScreen(onSearch: () -> Unit, onBigSettings: () -> Unit, onLeagues: () -> Unit, onLeague: (String) -> Unit, onSettings: () -> Unit) {
+fun FollowingScreen(onSearch: () -> Unit, onBigSettings: () -> Unit, onLeagues: () -> Unit, onLeague: (String) -> Unit, onSettings: () -> Unit, onOpenMatch: (String) -> Unit) {
     val ctx = LocalContext.current
-    var open by remember { mutableStateOf<Match?>(null) }
     // What each follow will remind you about next (the same list as Up next, so "big games only" shows big games).
     val upNext = remember(Store.matches, Store.follows, Store.leagues, Store.bigTeams, Store.settings, Store.eloRanks, Store.nationRanks) {
         Store.upNext().filter { it.first.kickoff > System.currentTimeMillis() - 150 * 60_000L }
     }
-    open?.let { m -> MatchSheet(m, upNext.firstOrNull { it.first.id == m.id }?.second.orEmpty()) { open = null } }
     Page("Following", actions = { MoreMenu(onSettings) }) { pad ->
     Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
@@ -103,7 +101,7 @@ fun FollowingScreen(onSearch: () -> Unit, onBigSettings: () -> Unit, onLeagues: 
                     Store.follows.sortedBy { it.team.name }.forEach { f ->
                         item {
                             val next = upNext.firstOrNull { (m, _) -> sameTeam(m.home, f.team) || sameTeam(m.away, f.team) }?.first
-                            FollowRow(f, next) { open = it }
+                            FollowRow(f, next) { onOpenMatch(it.id) }
                         }
                     }
                 }

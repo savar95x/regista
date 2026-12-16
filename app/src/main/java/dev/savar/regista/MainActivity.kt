@@ -57,6 +57,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -119,6 +120,7 @@ fun RegistaRoot(
     startBig: Boolean = false,
     startSub: String? = null,
     startSettings: Boolean = false,
+    startMatch: String? = null,
     previewHealth: Health? = null,
 ) {
     val ctx = LocalContext.current
@@ -132,6 +134,12 @@ fun RegistaRoot(
     // Settings opens from the ⋮ menu on any tab, over it; back (or a tab) closes it.
     var settingsOpen by rememberSaveable { mutableStateOf(startSettings) }
     val openSettings = { settingsOpen = true }
+    // A match's page opens over the tab it was tapped on (Up next, Results, or a reminder); back returns there.
+    var matchOpen by rememberSaveable { mutableStateOf(startMatch) }
+    val openMatchPage: (String) -> Unit = { matchOpen = it }
+    // Each page keeps its saved state (scroll position, collapsed title) while another is shown, so coming back
+    // from a match lands where you were in the list.
+    val pageStates = rememberSaveableStateHolder()
     val reload = { Sync.syncNow(ctx); Unit }
     var health by remember { mutableStateOf(previewHealth ?: readHealth(ctx)) }
     val prefs = remember { ctx.getSharedPreferences("ui", Context.MODE_PRIVATE) }
@@ -190,7 +198,8 @@ fun RegistaRoot(
     val onSubPage = tab == Tab.FOLLOWING && subPages.isNotEmpty()
     BackHandler(enabled = onSubPage) { pop() }
     BackHandler(enabled = !onSubPage && tab != Tab.UP_NEXT) { tab = Tab.UP_NEXT }
-    BackHandler(enabled = settingsOpen) { settingsOpen = false } // registered last, so it goes first
+    BackHandler(enabled = settingsOpen) { settingsOpen = false }
+    BackHandler(enabled = matchOpen != null) { matchOpen = null } // registered last, so it goes first
 
     CompositionLocalProvider(LocalUndo provides undo) {
     Scaffold(
@@ -206,6 +215,7 @@ fun RegistaRoot(
                         onClick = {
                             if (tab == t && t == Tab.FOLLOWING && !settingsOpen) stack = ""
                             settingsOpen = false
+                            matchOpen = null
                             tab = t
                         },
                         icon = { Icon(if (tab == t) t.selectedIcon else t.icon, contentDescription = null) },
@@ -217,11 +227,13 @@ fun RegistaRoot(
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             val page = when {
+                matchOpen != null -> "match:$matchOpen"
                 settingsOpen -> "settings"
                 onSubPage -> subPages.last()
                 else -> tab.name
             }
             AnimatedContent(page, transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "tab") { p ->
+                pageStates.SaveableStateProvider(p) {
                 when (p) {
                     Tab.UP_NEXT.name -> UpNextScreen(
                         health = health,
@@ -234,23 +246,25 @@ fun RegistaRoot(
                             prefs.edit().putBoolean("battery_dismissed", true).apply()
                         },
                         onFollow = { tab = Tab.FOLLOWING; search = SearchPurpose.FOLLOW },
-                        openMatch = openMatch,
-                        onMatchOpened = onMatchOpened,
+                        onOpenMatch = openMatchPage,
                         onReload = reload,
                         onSettings = openSettings,
                     )
-                    Tab.RESULTS.name -> ResultsScreen(onReload = reload, onSettings = openSettings)
+                    Tab.RESULTS.name -> ResultsScreen(onOpenMatch = openMatchPage, onReload = reload, onSettings = openSettings)
                     Tab.FOLLOWING.name -> FollowingScreen(
                         onSearch = { search = SearchPurpose.FOLLOW },
                         onBigSettings = { push("big") },
                         onLeagues = { push("leagues") },
                         onLeague = { push("league:$it") },
                         onSettings = openSettings,
+                        onOpenMatch = openMatchPage,
                     )
                     "big" -> BigSettingsPage(onBack = { pop() }, onAddBig = { search = SearchPurpose.BIG })
                     "leagues" -> LeaguesPage(onBack = { pop() }, onOpen = { push("league:$it") })
                     "settings" -> SettingsScreen(health, fixNotifications, fixExact, fixBattery, onBack = { settingsOpen = false })
-                    else -> LeaguePage(p.removePrefix("league:"), onBack = { pop() })
+                    else -> if (p.startsWith("match:")) MatchPage(p.removePrefix("match:"), onBack = { matchOpen = null })
+                        else LeaguePage(p.removePrefix("league:"), onBack = { pop() })
+                }
                 }
             }
         }
@@ -259,6 +273,8 @@ fun RegistaRoot(
     search?.let { purpose -> TeamSearchSheet(purpose) { search = null } }
     }
 
-    // A tap on a reminder opens Up next with that match's sheet.
-    androidx.compose.runtime.LaunchedEffect(openMatch) { if (openMatch != null) { settingsOpen = false; tab = Tab.UP_NEXT } }
+    // A tap on a reminder opens that match's page, over Up next.
+    androidx.compose.runtime.LaunchedEffect(openMatch) {
+        if (openMatch != null) { settingsOpen = false; tab = Tab.UP_NEXT; matchOpen = openMatch; onMatchOpened() }
+    }
 }

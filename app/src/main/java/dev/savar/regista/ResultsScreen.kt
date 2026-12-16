@@ -28,16 +28,15 @@ import kotlinx.coroutines.delay
 
 /**
  * Scores of the last week's finished matches: the ones Regista would remind you about (same rules as Up next),
- * newest day first. Tap one for the match sheet (score, Search on Google).
+ * newest day first. Tap one for its match page (scorers, line-ups, Search on Google).
  */
 @Composable
-fun ResultsScreen(onReload: () -> Unit, onSettings: () -> Unit) {
+fun ResultsScreen(onOpenMatch: (String) -> Unit, onReload: () -> Unit, onSettings: () -> Unit) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(60_000); now = System.currentTimeMillis() } }
     val results = remember(Store.matches, Store.follows, Store.leagues, Store.bigTeams, Store.muted, Store.settings, Store.eloRanks, Store.nationRanks, now) {
         Store.results(now)
     }
-    var selected by remember { mutableStateOf<String?>(null) }
 
     Page("Results", actions = { MoreMenu(onSettings, onReload) }) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -61,16 +60,13 @@ fun ResultsScreen(onReload: () -> Unit, onSettings: () -> Unit) {
                             shape = groupShape(i, list.size),
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 1.dp).fillMaxWidth(),
                         ) {
-                            MatchRow(m, reasons, now, muted = false) { selected = m.id }
+                            MatchRow(m, reasons, now, muted = false) { onOpenMatch(m.id) }
                         }
                     }
                 }
             }
         }
     }
-
-    val sel = selected?.let { id -> results.firstOrNull { it.first.id == id } }
-    if (sel != null) MatchSheet(sel.first, sel.second) { selected = null }
 }
 
 @Composable
