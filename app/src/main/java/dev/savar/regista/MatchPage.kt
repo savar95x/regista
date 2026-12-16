@@ -3,6 +3,7 @@
 package dev.savar.regista
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -416,8 +417,8 @@ private fun Pitch(m: Match, lineups: Lineups, homeEvents: List<MatchEvent>, away
                 }
             }
             Column(Modifier.fillMaxWidth()) {
-                Half(away, awayEvents, half, home = false, shown.value, Modifier.padding(top = 22.dp, bottom = 10.dp))
-                Half(home, homeEvents, half, home = true, shown.value, Modifier.padding(top = 10.dp, bottom = 24.dp))
+                Half(away, awayEvents, m.away, half, home = false, shown.value, Modifier.padding(top = 22.dp, bottom = 10.dp))
+                Half(home, homeEvents, m.home, half, home = true, shown.value, Modifier.padding(top = 10.dp, bottom = 24.dp))
             }
             TeamTag(m.away, Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 12.dp))
             TeamTag(m.home, Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 12.dp))
@@ -440,7 +441,7 @@ private fun TeamTag(team: Team, modifier: Modifier) {
 
 /** One team's half: rows listed top to bottom, the goalkeeper's row coming in first. */
 @Composable
-private fun Half(rows: List<List<Player>>, events: List<MatchEvent>, height: androidx.compose.ui.unit.Dp, home: Boolean, shown: Float, modifier: Modifier) {
+private fun Half(rows: List<List<Player>>, events: List<MatchEvent>, team: Team, height: androidx.compose.ui.unit.Dp, home: Boolean, shown: Float, modifier: Modifier) {
     Column(modifier.fillMaxWidth().height(height), verticalArrangement = Arrangement.SpaceEvenly) {
         rows.forEachIndexed { i, row ->
             val order = if (home) rows.size - 1 - i else i
@@ -457,7 +458,7 @@ private fun Half(rows: List<List<Player>>, events: List<MatchEvent>, height: and
             ) {
                 // The away side faces the other way, so its left flank is on the viewer's right.
                 (if (home) row else row.reversed()).forEach { p ->
-                    PitchPlayer(p, events.filter { sameName(it.player, p.name) }, home, Modifier.weight(1f))
+                    PitchPlayer(p, events.filter { sameName(it.player, p.name) }, home, team, Modifier.weight(1f))
                 }
             }
         }
@@ -465,12 +466,17 @@ private fun Half(rows: List<List<Player>>, events: List<MatchEvent>, height: and
 }
 
 @Composable
-private fun PitchPlayer(p: Player, mine: List<MatchEvent>, home: Boolean, modifier: Modifier) {
+private fun PitchPlayer(p: Player, mine: List<MatchEvent>, home: Boolean, team: Team, modifier: Modifier) {
+    val ctx = LocalContext.current
     val scheme = MaterialTheme.colorScheme
     val goals = mine.count { it.kind == EventKind.GOAL || it.kind == EventKind.PENALTY }
     val red = mine.any { it.kind == EventKind.RED_CARD }
     val gk = TeamSheets.row(p) == 0
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+    // Tapping a player searches Google for them.
+    Column(
+        modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Search for ${p.name}") { searchPlayer(ctx, p.name, team) }.padding(vertical = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Box(Modifier.size(44.dp)) {
             Surface(
                 // Home in the primary colour, away in the secondary; keepers in the tertiary, as kits set them apart.
