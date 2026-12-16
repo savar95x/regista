@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.9] - 2026-12-16
+- Regista now uses Barlow, built into the app, so it shows straight away with no download. Kick-off times and scores use the narrower Barlow Condensed, one weight lighter so it doesn't look heavier than the text around it.
+- Try a font is gone now that Barlow is picked. A typeface chosen on the Font page still works.
+
 ## [0.9.8] - 2026-12-16
 - Match cards are back to the earlier layout: time or score on the left, each team on its own line with its crest, the reason underneath and the bell on the right. Long names no longer shrink or cut short. Tapping a card still opens the match page.
 - The match page slides in from the right, and slides back out on Back.

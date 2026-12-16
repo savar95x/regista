@@ -1,5 +1,7 @@
 package dev.savar.regista
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.Font
 import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -89,7 +91,11 @@ fun RegistaTheme(content: @Composable () -> Unit) {
     }
     val scheme = if (dark && ThemePrefs.pureBlack) base.pureBlack() else base
     val font = AppFont.settings
-    val typography = remember(font) { kitTypography(font) }
+    val typography = remember(font) {
+        // Barlow is built in (no download); a Google Font picked on the Font page still wins over it.
+        if (font.font == null || font.font in BUNDLED) kitTypography(font.copy(font = null)).withFamily(Barlow)
+        else kitTypography(font)
+    }
     val activity = ctx as? android.app.Activity
     val view = LocalView.current
     SideEffect {
@@ -106,5 +112,36 @@ fun RegistaTheme(content: @Composable () -> Unit) {
         motionScheme = MotionScheme.expressive(),
         typography = typography,
         content = content,
+    )
+}
+
+private val BUNDLED = setOf("Barlow", "Barlow Condensed")
+
+/** Regista's font, built into the app (res/font, SIL Open Font License). */
+val Barlow = FontFamily(
+    Font(R.font.barlow_300, FontWeight.Light),
+    Font(R.font.barlow_400, FontWeight.Normal),
+    Font(R.font.barlow_500, FontWeight.Medium),
+    Font(R.font.barlow_600, FontWeight.SemiBold),
+    Font(R.font.barlow_700, FontWeight.Bold),
+)
+
+/** Kick-off times and scores. Narrow letters look heavier, so callers use one weight lighter than around it. */
+val ScoreFont = FontFamily(
+    Font(R.font.barlow_condensed_300, FontWeight.Light),
+    Font(R.font.barlow_condensed_400, FontWeight.Normal),
+    Font(R.font.barlow_condensed_500, FontWeight.Medium),
+    Font(R.font.barlow_condensed_600, FontWeight.SemiBold),
+    Font(R.font.barlow_condensed_700, FontWeight.Bold),
+)
+
+private fun Typography.withFamily(f: FontFamily): Typography {
+    fun TextStyle.w() = copy(fontFamily = f)
+    return Typography(
+        displayLarge = displayLarge.w(), displayMedium = displayMedium.w(), displaySmall = displaySmall.w(),
+        headlineLarge = headlineLarge.w(), headlineMedium = headlineMedium.w(), headlineSmall = headlineSmall.w(),
+        titleLarge = titleLarge.w(), titleMedium = titleMedium.w(), titleSmall = titleSmall.w(),
+        bodyLarge = bodyLarge.w(), bodyMedium = bodyMedium.w(), bodySmall = bodySmall.w(),
+        labelLarge = labelLarge.w(), labelMedium = labelMedium.w(), labelSmall = labelSmall.w(),
     )
 }
