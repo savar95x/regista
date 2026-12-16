@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.9.16] - 2026-12-16
+- Tapping a player on the pitch now opens Google's line-ups for the match ("Real Madrid vs Osasuna lineups"), where one more tap on the player shows Google's card for them in that match.
+
 ## [0.9.15] - 2026-12-16
 - Settings → About → What's new: every change, version by version, newest first, with the version you have marked "This version". It's built into the app, so it works offline.
 
