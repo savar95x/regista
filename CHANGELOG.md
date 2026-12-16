@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.9.7] - 2026-12-16
+- Settings → Look → Try a font: Barlow Condensed is in the list too, right under Barlow, to compare the two.
+
 ## [0.9.6] - 2026-12-16
 - **Simpler match cards**: one line per match, home team, kick-off time (or the final score) in the middle, away team, with the competition and why it's there underneath. The bell on every card is gone; a muted match fades and shows a muted bell.
 - **Match page**: tapping a match now opens a full page instead of a bottom sheet. It shows who scored and when (penalties and own goals marked, red cards too), the venue, why the match is in Regista, Search on Google, the reminders and mute switch before kick-off, and both **line-ups**, starting eleven and bench, with goals and substitutions marked.

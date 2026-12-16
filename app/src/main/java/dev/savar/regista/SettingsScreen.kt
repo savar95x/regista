@@ -133,7 +133,7 @@ import kotlinx.coroutines.launch
 
 /** Sub-pages of Settings: the app font, and its typeface list. */
 /** Fonts to try (null = the app default), until one is chosen for good. */
-private val TRIAL_FONTS = listOf(null, "Barlow", "Geist", "DM Sans", "Archivo", "Inter", "Manrope", "Space Grotesk", "Outfit")
+private val TRIAL_FONTS = listOf(null, "Barlow", "Barlow Condensed", "Geist", "DM Sans", "Archivo", "Inter", "Manrope", "Space Grotesk", "Outfit")
 
 private enum class SettingsPage(val depth: Int) { FONT(1), TYPEFACE(2) }
 
