@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.2] - 2026-12-16
+- Settings looks calmer: Reminders come first, then Reliability, Look, Sync, Data and About.
+- Reliability is one "Reminders arrive on time" row when everything's fine; when something isn't, only that shows, ready to fix.
+- Shorter one-line descriptions, no two rows share an icon, and Sign in with Google no longer looks like an error.
+- Rows that leave Regista (the website, source code, sound and vibration) show an open-in-new mark instead of an arrow; Update now shows a spinner while it runs.
+
 ## [0.9.1] - 2026-12-16
 - Up next: after a quick flick back to the top, match cards no longer go missing and then fly back in late while
   the day headings stay put.

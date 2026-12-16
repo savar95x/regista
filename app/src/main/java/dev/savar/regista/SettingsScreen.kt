@@ -37,7 +37,7 @@ import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.TaskAlt
-import androidx.compose.material.icons.rounded.Upcoming
+import androidx.compose.material.icons.rounded.CalendarViewWeek
 import androidx.compose.material.icons.rounded.Language
 import android.graphics.Typeface
 import android.provider.Settings as AndroidSettings
@@ -223,7 +223,7 @@ fun SettingsScreen(
             Group("Reliability") {
                 if (health.notifications && health.exact && health.battery) {
                     item {
-                        StatusRow(Icons.Rounded.TaskAlt, "Reminders arrive on time", true, "Notifications, exact alarms and battery are set", "", {})
+                        StatusRow(Icons.Rounded.TaskAlt, "Reminders arrive on time", true, "Notifications, alarms and battery OK", "", {})
                     }
                 }
                 if (!health.notifications) item {
@@ -250,7 +250,7 @@ fun SettingsScreen(
                 item {
                     val trouble = Drive.on && (Drive.needsConsent || Drive.error != null)
                     val summary = when {
-                        !Drive.on -> driveMessage ?: "Sync your teams and settings with the web"
+                        !Drive.on -> driveMessage ?: "Sync with Regista on the web"
                         Drive.needsConsent -> "Sign-in expired: tap to reconnect"
                         Drive.busy -> "Syncing…"
                         Drive.error != null -> Drive.error!!
@@ -275,7 +275,7 @@ fun SettingsScreen(
 
             Group("Data") {
                 item {
-                    NavRow(Icons.Rounded.Upcoming, "Look ahead", (Sync.LOOK_AHEAD.firstOrNull { it.first == s.lookAheadDays }?.second ?: "${s.lookAheadDays} days") + " of fixtures") { aheadDialog = true }
+                    NavRow(Icons.Rounded.CalendarViewWeek, "Look ahead", (Sync.LOOK_AHEAD.firstOrNull { it.first == s.lookAheadDays }?.second ?: "${s.lookAheadDays} days") + " of fixtures") { aheadDialog = true }
                 }
                 item {
                     NavRow(Icons.Rounded.DataObject, "Fixtures source", sourceSummary(s)) { sourceDialog = true }
@@ -292,8 +292,8 @@ fun SettingsScreen(
                     KitNavRow(
                         if (Store.syncing) "Updating…" else "Update now",
                         buildString {
-                            append("Updated ${Fmt.ago(st.at)}")
-                            if (st.source.isNotBlank()) append(" · ${st.count} fixtures from ${st.source}")
+                            append(if (st.at <= 0) "Not updated yet" else Fmt.ago(st.at).replaceFirstChar { it.uppercase() })
+                            if (st.source.isNotBlank()) append(" · ${st.source} · ${st.count} fixtures")
                             if (st.error != null) append("\nLast try: ${st.error}")
                         },
                         Icons.Rounded.Refresh,
