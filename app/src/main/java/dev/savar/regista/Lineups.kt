@@ -16,7 +16,23 @@ data class Player(
     val wentOff: Boolean = false,
     /** ESPN's formation slot (1 = goalkeeper … 11): the order within a line. */
     val place: Int = 99,
-)
+    /** ESPN's position code as given ("CD-L", "DM", "AM-R", "LW"…): which row and side on the pitch. */
+    val pos: String = "",
+    /** ESPN's short name ("V. van Dijk"), for the pitch. */
+    val short: String = "",
+) {
+    /** The name under a player on the pitch: the surname, particles kept ("van Dijk"), or a one-word name. */
+    val surname: String get() {
+        // ESPN shortens "Virgil van Dijk" to "V. van Dijk" but leaves "Vinícius Júnior" whole.
+        if (short.isNotBlank()) return short.substringAfter(". ", short)
+        val parts = name.trim().split(' ').filter { it.isNotBlank() }
+        if (parts.size <= 1) return name
+        val particles = setOf("van", "von", "de", "der", "den", "da", "di", "dos", "das", "del", "la", "le", "ten", "ter", "al", "el", "bin")
+        var i = parts.size - 1
+        while (i > 1 && parts[i - 1].lowercase() in particles) i--
+        return parts.drop(i).joinToString(" ")
+    }
+}
 
 data class Lineup(val starters: List<Player>, val bench: List<Player>)
 
@@ -123,6 +139,8 @@ object TeamSheets {
                     cameOn = p.optBoolean("subbedIn"),
                     wentOff = p.optBoolean("subbedOut"),
                     place = p.optString("formationPlace").toIntOrNull()?.takeIf { it > 0 } ?: 99,
+                    pos = pos,
+                    short = a.optString("shortName"),
                 )
             }
             val starters = players.filter { it.starter }
@@ -137,6 +155,38 @@ object TeamSheets {
         val home = side(true) ?: return null
         val away = side(false) ?: return null
         return Lineups(home, away)
+    }
+
+    /**
+     * The starting eleven as rows on a pitch, goalkeeper first: GK, defence, holding midfield, midfield, attacking
+     * midfield, attack, each left to right, empty rows left out. So a 4-2-3-1 reads 1-4-2-3-1 and a 4-3-3 1-4-3-3.
+     */
+    fun rows(starters: List<Player>): List<List<Player>> =
+        starters.groupBy { row(it) }.toSortedMap().values
+            .map { r -> r.sortedWith(compareBy({ side(it.pos) }, { it.place })) }
+
+    /** 0 GK, 1 defence, 2 holding midfield, 3 midfield, 4 attacking midfield, 5 attack. */
+    internal fun row(p: Player): Int {
+        val c = p.pos.uppercase().substringBefore('-')
+        return when {
+            c.isBlank() -> when (p.line) { "GK" -> 0; "DF" -> 1; "FW" -> 5; else -> 3 }
+            c == "G" || c == "GK" -> 0
+            c in setOf("DM", "CDM", "LDM", "RDM") -> 2
+            c in setOf("AM", "CAM", "LAM", "RAM") -> 4
+            else -> when (line(p.pos)) { "GK" -> 0; "DF" -> 1; "FW" -> 5; else -> 3 }
+        }
+    }
+
+    /** Left to right: 0 wide left ("LB", "LW"), 1 inside left ("CD-L"), 2 centre, 3 inside right, 4 wide right. */
+    internal fun side(code: String): Int {
+        val c = code.uppercase()
+        return when {
+            c.length in 2..3 && c.startsWith("L") -> 0
+            c.endsWith("-L") -> 1
+            c.endsWith("-R") -> 3
+            c.length in 2..3 && c.startsWith("R") -> 4
+            else -> 2
+        }
     }
 
     /** ESPN position codes ("G", "CD-L", "LB", "DM", "AM-R", "F", "CF-L", "LW") → GK / DF / MF / FW. */
