@@ -390,7 +390,7 @@ private fun Pitch(starters: List<Player>, events: List<MatchEvent>) {
                 drawArc(line, 218f, 104f, false, Offset(spot.x - arc, spot.y - arc), Size(arc * 2, arc * 2), style = stroke)
             }
             Column(
-                Modifier.matchParentSize().padding(top = 28.dp, bottom = 12.dp),
+                Modifier.matchParentSize().padding(top = 28.dp, bottom = 30.dp),
                 verticalArrangement = Arrangement.SpaceEvenly,
             ) {
                 rows.forEachIndexed { i, row ->
@@ -454,7 +454,7 @@ private fun PitchPlayer(p: Player, mine: List<MatchEvent>, modifier: Modifier) {
             }
         }
         Text(
-            p.surname,
+            p.surname.let { if (it.length > 11 && '-' in it) it.replaceFirst("-", "-\n") else it },
             style = MaterialTheme.typography.labelMedium,
             color = scheme.onSurface,
             // A long double-barrelled name ("Alexander-Arnold") breaks at its hyphen rather than losing its end.
