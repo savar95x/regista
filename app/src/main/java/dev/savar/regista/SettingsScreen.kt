@@ -96,6 +96,8 @@ import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Surface
+import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -128,7 +130,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 /** Sub-pages of Settings: the app font, and its typeface list. */
-private enum class SettingsPage(val depth: Int) { FONT(1), TYPEFACE(2) }
+private enum class SettingsPage(val depth: Int) { FONT(1), TYPEFACE(2), WHATS_NEW(1) }
 
 /** Sample lines in the font preview. */
 private val FONT_SAMPLE = FontSample("Real Madrid v Barcelona", "LaLiga · Sat 8:30 PM · in 2 days", "Up next")
@@ -196,6 +198,7 @@ fun SettingsScreen(
             TypefaceContent(AppFont.settings.font, onPick = { AppFont.set(ctx, AppFont.settings.copy(font = it)) },
                 modifier = Modifier.padding(pad))
         }
+        SettingsPage.WHATS_NEW -> WhatsNewPage(onBack = back)
         null -> Page("Settings", onBack = onBack) { pad ->
     Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
@@ -320,6 +323,9 @@ fun SettingsScreen(
 
             Group("About") {
                 item { UpdateRow() }
+                item {
+                    KitNavRow("What's new", "Every change, version by version", Icons.Rounded.NewReleases, onClick = { page = SettingsPage.WHATS_NEW })
+                }
                 item {
                     LinkRow(Icons.Rounded.Code, "Source code", "github.com/savar95x/regista") {
                         openUrl(ctx, "https://github.com/savar95x/regista")
@@ -606,5 +612,76 @@ fun AppIconSheet(current: AppIcon, onPick: (AppIcon) -> Unit, onDismiss: () -> U
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
             )
         }
+    }
+}
+
+/** Settings → About → What's new: the changelog shipped in the APK, newest first, one card per release (as in Rivedi). */
+@Composable
+internal fun WhatsNewPage(onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val releases = remember { Changelog.load(ctx) }
+    val current = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty() }
+    Page("What's new", onBack = onBack) { pad ->
+        LazyColumn(
+            Modifier.fillMaxSize().padding(pad),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 40.dp),
+        ) {
+            if (releases.isEmpty()) {
+                item {
+                    Text(
+                        "The changelog isn't in this build.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 20.dp, top = 8.dp),
+                    )
+                }
+            }
+            releases.forEachIndexed { i, r ->
+                item(key = "h:${r.version}") {
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = if (i == 0) 8.dp else 28.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(r.version, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        val tail = listOfNotNull(Changelog.day(r.date).ifBlank { null }, if (r.version == current) "This version" else null).joinToString(" · ")
+                        if (tail.isNotEmpty()) {
+                            Text("  ·  $tail", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                item(key = "b:${r.version}") {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        shape = RoundedCornerShape(24.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            r.items.forEach { item -> ChangeLine(item) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChangeLine(item: Changelog.Item) {
+    val sub = item.depth > 0
+    Row(Modifier.padding(start = if (sub) 16.dp else 0.dp)) {
+        Text(
+            if (sub) "–" else "•",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(14.dp),
+        )
+        Text(
+            item.text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (sub) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+        )
     }
 }

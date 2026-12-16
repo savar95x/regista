@@ -225,6 +225,8 @@ class Screenshots {
     @org.robolectric.annotation.Config(qualifiers = "w411dp-h2000dp-xxhdpi")
     @Test fun settingsLightFull() { seed(); shot("settings_light_full", ThemeMode.LIGHT) { RegistaRoot(null, {}, preview = true, startSettings = true, previewHealth = healthy) } }
 
+    @Test fun whatsNew() { seed(); shot("whats_new_dark", ThemeMode.DARK) { WhatsNewPage(onBack = {}) } }
+
     @org.robolectric.annotation.Config(qualifiers = "w411dp-h2000dp-xxhdpi")
     @Test fun settingsDarkFull() { seed(); shot("settings_dark_full", ThemeMode.DARK) { RegistaRoot(null, {}, preview = true, startSettings = true, previewHealth = Health(battery = false)) } }
 
