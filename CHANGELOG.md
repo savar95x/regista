@@ -1,12 +1,15 @@
 # Changelog
 
-## [0.9.16] - 2026-12-16
+## [0.9.17] - 2026-12-16
 - Following: each team shows its next match; tap the team to open its match page.
 - Unfollowing a team can be undone from the snackbar.
 - Match page: Follow either team with one tap, and Add to calendar (opens your calendar app, pre-filled).
 - Up next: tap the "Next reminder" line to open that match.
 - "Big games only" teams now read "Big game for Como" instead of "Como · big game".
 - If the first fetch fails, there's a Try again button instead of an endless spinner.
+
+## [0.9.16] - 2026-12-16
+- Tapping a player on the pitch now opens Google's line-ups for the match ("Real Madrid vs Osasuna lineups"), where one more tap on the player shows Google's card for them in that match.
 
 ## [0.9.15] - 2026-12-16
 - Settings → About → What's new: every change, version by version, newest first, with the version you have marked "This version". It's built into the app, so it works offline.

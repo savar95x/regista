@@ -496,9 +496,9 @@ private fun PitchPlayer(p: Player, mine: List<MatchEvent>, home: Boolean, kit: C
     val ink = when { gk -> scheme.onTertiaryContainer; kit != null -> if (kit.luminance() > 0.45f) Color(0xFF1A1A1A) else Color.White; home -> scheme.onPrimaryContainer; else -> scheme.onSecondaryContainer }
     Column(modifier.padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(44.dp)) {
-            // Only the disc is tappable: it searches Google for this player in this match.
+            // Only the disc is tappable: it opens Google's line-ups for this match, a tap from the player's card.
             Surface(
-                onClick = { searchPlayer(ctx, p.name, m) },
+                onClick = { searchPlayer(ctx, m) },
                 color = fill,
                 contentColor = ink,
                 shape = CircleShape,
