@@ -17,6 +17,8 @@ the same Font row/page in every app.
 1. **Never change the signing key (`app/release.jks`) or `applicationId`.** Installed copies couldn't update.
 2. **Every shipped change = version bump (`version.properties`) + `CHANGELOG.md` entry in the same push.**
    CI publishes `Regista X.Y.Z` with `Regista-X.Y.Z.apk` when the tag doesn't exist yet; otherwise it only build-checks.
+   **Bump conservatively** (owner, Dec 2026): bump the last digit (0.9.0 → 0.9.1 → 0.9.2) for ordinary releases; the
+   middle digit only for something big. He doesn't want versions racing towards 0.100 like Rivedi.
 3. **Commit as** `Savar Verma <102670483+savar95x@users.noreply.github.com>`.
 4. **Reminders first, no live updates.** Owner said: only "when the game will happen" reminders, not live updates. Since 0.9.0 (Dec 2026, his ask) the Results tab shows **final** scores of the last 7 days' relevant matches; still no live scores or feeds.
 5. **Material 3 (Expressive), minimal copy.** Stock components; small focused changes.
