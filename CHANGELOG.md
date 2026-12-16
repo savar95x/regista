@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.9.15] - 2026-12-16
+- Settings → About → What's new: every change, version by version, newest first, with the version you have marked "This version". It's built into the app, so it works offline.
+
 ## [0.9.14] - 2026-12-16
 - **Line-ups in colour**: each team's players wear their kit colour from ESPN (if two kits look alike, the away side switches to its second colour), keepers stand out in their own colour, and the pitch has a touch of grass green.
 - Only a player's disc is tappable now, not the space around it. Tapping searches Google for the player with both teams and the date, to bring up Google's card for them in that match.
