@@ -1,12 +1,18 @@
 # Changelog
 
-## [0.9.2] - 2026-12-16
+## [0.9.3] - 2026-12-16
 - Following: each team shows its next match; tap the team to open it.
 - Unfollowing a team can be undone from the snackbar.
 - Match details: Follow either team with one tap, and Add to calendar (opens your calendar app, pre-filled).
 - Up next: tap the "Next reminder" line to open that match. The bell only appears on matches you've muted, so rows are calmer.
 - "Big games only" teams now read "Big game for Como" instead of "Como · big game".
 - If the first fetch fails, there's a Try again button instead of an endless spinner.
+
+## [0.9.2] - 2026-12-16
+- Settings looks calmer: Reminders come first, then Reliability, Look, Sync, Data and About.
+- Reliability is one "Reminders arrive on time" row when everything's fine; when something isn't, only that shows, ready to fix.
+- Shorter one-line descriptions, no two rows share an icon, and Sign in with Google no longer looks like an error.
+- Rows that leave Regista (the website, source code, sound and vibration) show an open-in-new mark instead of an arrow; Update now shows a spinner while it runs.
 
 ## [0.9.1] - 2026-12-16
 - Up next: after a quick flick back to the top, match cards no longer go missing and then fly back in late while

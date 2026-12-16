@@ -21,6 +21,7 @@ import dev.savar.kit.FontPageContent
 import dev.savar.kit.FontRow
 import dev.savar.kit.FontSample
 import dev.savar.kit.FontSettings
+import dev.savar.kit.KitNavRow
 import dev.savar.kit.PureBlackRow
 import dev.savar.kit.ThemeRow
 import dev.savar.kit.TypefaceContent
@@ -32,6 +33,11 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.TaskAlt
+import androidx.compose.material.icons.rounded.CalendarViewWeek
 import androidx.compose.material.icons.rounded.Language
 import android.graphics.Typeface
 import android.provider.Settings as AndroidSettings
@@ -190,28 +196,6 @@ fun SettingsScreen(
         null -> Page("Settings", onBack = onBack) { pad ->
     Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-            Group("Sync") {
-                item {
-                    val summary = when {
-                        !Drive.on -> driveMessage ?: "Keep your teams and settings in step with the website"
-                        Drive.needsConsent -> "Google sign-in expired: tap to reconnect"
-                        Drive.busy -> "Syncing…"
-                        Drive.error != null -> Drive.error!!
-                        else -> "${Drive.email} · synced ${Fmt.ago(Drive.lastSync)}"
-                    }
-                    NavRow(
-                        if (Drive.on && Drive.error == null && !Drive.needsConsent) Icons.Rounded.Cloud else Icons.Rounded.CloudOff,
-                        if (Drive.on) "Google account" else "Sign in with Google",
-                        summary,
-                    ) { if (!Drive.on || Drive.needsConsent) connectDrive() else driveDialog = true }
-                }
-                item {
-                    NavRow(Icons.Rounded.Language, "Regista on the web", "apps.savar.is-a.dev/regista-web") {
-                        openUrl(ctx, "https://apps.savar.is-a.dev/regista-web/")
-                    }
-                }
-            }
-
             Group("Reminders") {
                 item {
                     SwitchRow("A day before", s.leadDay, icon = Icons.Rounded.Today) { on -> Store.updateSettings(ctx) { it.copy(leadDay = on) } }
@@ -223,7 +207,7 @@ fun SettingsScreen(
                     SwitchRow("5 minutes before", s.leadFive, icon = Icons.Rounded.Timer) { on -> Store.updateSettings(ctx) { it.copy(leadFive = on) } }
                 }
                 item {
-                    NavRow(Icons.Rounded.NotificationsActive, "Sound and vibration", "Set each reminder separately") {
+                    LinkRow(Icons.Rounded.NotificationsActive, "Sound and vibration", "Set for each reminder") {
                         runCatching {
                             ctx.startActivity(
                                 Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -235,15 +219,21 @@ fun SettingsScreen(
                 }
             }
 
+            // All fine: one calm row. Otherwise only what needs fixing, each row a tap away from the fix.
             Group("Reliability") {
-                item {
-                    StatusRow(Icons.Rounded.Notifications, "Notifications", health.notifications, "Allowed", "Off: tap to allow", onFixNotifications)
+                if (health.notifications && health.exact && health.battery) {
+                    item {
+                        StatusRow(Icons.Rounded.TaskAlt, "Reminders arrive on time", true, "Notifications, alarms and battery OK", "", {})
+                    }
                 }
-                item {
-                    StatusRow(Icons.Rounded.Schedule, "Exact alarms", health.exact, "On time, even in Doze", "Off: reminders may be late", onFixExact)
+                if (!health.notifications) item {
+                    StatusRow(Icons.Rounded.Notifications, "Notifications are off", false, "", "Tap to allow them", onFixNotifications)
                 }
-                item {
-                    StatusRow(Icons.Rounded.BatteryFull, "Battery", health.battery, "Unrestricted", "Optimised: OxygenOS may delay reminders", onFixBattery)
+                if (!health.exact) item {
+                    StatusRow(Icons.Rounded.Alarm, "Exact alarms are off", false, "", "Reminders may be late: tap to allow", onFixExact)
+                }
+                if (!health.battery) item {
+                    StatusRow(Icons.Rounded.BatteryFull, "Battery is optimised", false, "", "OxygenOS may delay reminders: tap to fix", onFixBattery)
                 }
             }
 
@@ -256,9 +246,36 @@ fun SettingsScreen(
                 item { AppIconRow(appIcon) { iconSheet = true } }
             }
 
+            Group("Sync") {
+                item {
+                    val trouble = Drive.on && (Drive.needsConsent || Drive.error != null)
+                    val summary = when {
+                        !Drive.on -> driveMessage ?: "Sync with Regista on the web"
+                        Drive.needsConsent -> "Sign-in expired: tap to reconnect"
+                        Drive.busy -> "Syncing…"
+                        Drive.error != null -> Drive.error!!
+                        else -> "${Drive.email} · synced ${Fmt.ago(Drive.lastSync)}"
+                    }
+                    NavRow(
+                        when {
+                            trouble -> Icons.Rounded.CloudOff
+                            Drive.on -> Icons.Rounded.CloudDone
+                            else -> Icons.Rounded.AccountCircle
+                        },
+                        if (Drive.on) "Google account" else "Sign in with Google",
+                        summary,
+                    ) { if (!Drive.on || Drive.needsConsent) connectDrive() else driveDialog = true }
+                }
+                item {
+                    LinkRow(Icons.Rounded.Language, "Regista on the web", "apps.savar.is-a.dev/regista-web") {
+                        openUrl(ctx, "https://apps.savar.is-a.dev/regista-web/")
+                    }
+                }
+            }
+
             Group("Data") {
                 item {
-                    NavRow(Icons.Rounded.DateRange, "Look ahead", (Sync.LOOK_AHEAD.firstOrNull { it.first == s.lookAheadDays }?.second ?: "${s.lookAheadDays} days") + " of fixtures") { aheadDialog = true }
+                    NavRow(Icons.Rounded.CalendarViewWeek, "Look ahead", (Sync.LOOK_AHEAD.firstOrNull { it.first == s.lookAheadDays }?.second ?: "${s.lookAheadDays} days") + " of fixtures") { aheadDialog = true }
                 }
                 item {
                     NavRow(Icons.Rounded.DataObject, "Fixtures source", sourceSummary(s)) { sourceDialog = true }
@@ -267,19 +284,21 @@ fun SettingsScreen(
                     NavRow(
                         Icons.Rounded.Key,
                         "football-data.org token",
-                        if (s.fdToken.isBlank()) "Not set: the fallback needs a free token" else "Set (${s.fdToken.take(4)}…)",
+                        if (s.fdToken.isBlank()) "Not set: needed for the fallback" else "Set (${s.fdToken.take(4)}…)",
                     ) { tokenDialog = true }
                 }
                 item {
                     val st = Store.sync
-                    NavRow(
-                        Icons.Rounded.Refresh,
+                    KitNavRow(
                         if (Store.syncing) "Updating…" else "Update now",
                         buildString {
-                            append("Last updated ${Fmt.ago(st.at)}")
-                            if (st.source.isNotBlank()) append(" from ${st.source}, ${st.count} fixtures")
+                            append(if (st.at <= 0) "Not updated yet" else Fmt.ago(st.at).replaceFirstChar { it.uppercase() })
+                            if (st.source.isNotBlank()) append(" · ${st.source} · ${st.count} fixtures")
                             if (st.error != null) append("\nLast try: ${st.error}")
                         },
+                        Icons.Rounded.Refresh,
+                        // An action, not a page: no chevron; a spinner while it runs.
+                        trailing = { if (Store.syncing) LoadingIndicator(Modifier.size(28.dp)) },
                     ) { if (!Store.syncing) Sync.syncNow(ctx) }
                 }
             }
@@ -287,20 +306,17 @@ fun SettingsScreen(
             Group("About") {
                 item { UpdateRow() }
                 item {
-                    NavRow(Icons.Rounded.Code, "Source code", "github.com/savar95x/regista") {
+                    LinkRow(Icons.Rounded.Code, "Source code", "github.com/savar95x/regista") {
                         openUrl(ctx, "https://github.com/savar95x/regista")
                     }
                 }
-                item {
-                    Pad {
-                        Text(
-                            "Fixtures from ESPN, with football-data.org as a fallback. Club ratings from clubelo.com. Regista only sends reminders: no live scores, no feed.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
             }
+            Text(
+                "Fixtures from ESPN, with football-data.org as a fallback. Club ratings from clubelo.com. Regista only sends reminders: no live scores, no feed.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
         }
     }
     }
@@ -442,9 +458,16 @@ fun SettingsScreen(
 }
 
 private fun sourceSummary(s: Settings) = when (s.source) {
-    SourcePref.AUTO -> if (s.fdToken.isBlank()) "Automatic: ESPN (add a token to enable the fallback)" else "Automatic: ESPN, falls back to football-data.org"
+    SourcePref.AUTO -> if (s.fdToken.isBlank()) "Automatic: ESPN" else "Automatic: ESPN, then football-data.org"
     else -> s.source.label
 }
+
+/** A row that leaves the app (a website, system settings): the open-in-new mark instead of a chevron. */
+@Composable
+private fun LinkRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, value: String, onClick: () -> Unit) =
+    KitNavRow(title, value, icon, trailing = {
+        Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }, onClick = onClick)
 
 @Composable
 private fun StatusRow(

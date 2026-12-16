@@ -185,4 +185,10 @@ class Screenshots {
     @Test fun settingsBlack() { seed(); shot("settings_black_full", ThemeMode.DARK, black = true) { RegistaRoot(null, {}, preview = true, startSettings = true, previewHealth = healthy) } }
 
     @Test fun settings() { seed(); shot("settings_light", ThemeMode.LIGHT) { RegistaRoot(null, {}, preview = true, startSettings = true, previewHealth = Health(battery = false)) } }
+
+    @org.robolectric.annotation.Config(qualifiers = "w411dp-h2000dp-xxhdpi")
+    @Test fun settingsLightFull() { seed(); shot("settings_light_full", ThemeMode.LIGHT) { RegistaRoot(null, {}, preview = true, startSettings = true, previewHealth = healthy) } }
+
+    @org.robolectric.annotation.Config(qualifiers = "w411dp-h2000dp-xxhdpi")
+    @Test fun settingsDarkFull() { seed(); shot("settings_dark_full", ThemeMode.DARK) { RegistaRoot(null, {}, preview = true, startSettings = true, previewHealth = Health(battery = false)) } }
 }
