@@ -7,7 +7,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Probe ESPN scoreboards
+        shell: bash
         run: |
+          set +e
           UA="Regista/1.0 (Android; personal match reminders)"
           for slug in esp.1 eng.1 esp.copa_del_rey eng.fa eng.league_cup ita.coppa_italia ger.dfb_pokal fra.coupe_de_france esp.super_cup all; do
             for d in 202612 20261217 20261218 20261201-20261231; do
