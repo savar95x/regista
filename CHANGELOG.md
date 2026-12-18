@@ -1,12 +1,15 @@
 # Changelog
 
-## [0.9.21] - 2026-12-18
+## [0.9.22] - 2026-12-18
 - Following: each team shows its next match; tap the team to open its match page.
 - Unfollowing a team can be undone from the snackbar.
 - Match page: Follow either team with one tap, and Add to calendar (opens your calendar app, pre-filled).
 - Up next: tap the "Next reminder" line to open that match.
 - "Big games only" teams now read "Big game for Como" instead of "Como · big game".
 - If the first fetch fails, there's a Try again button instead of an endless spinner.
+
+## [0.9.21] - 2026-12-18
+- **Assists**: a finished match's line-ups now mark who set up the goals, with an "A" on the player's disc on the pitch (or next to their name on the bench), and the scorers list shows the assist under each goal. They come from ESPN's match summary; a match ESPN has no assists for just shows the scorers as before.
 
 ## [0.9.20] - 2026-12-18
 - **Regista's own colours**: a soft lime and olive scheme taken from the whistle icon, in light, dark and pure black. It's still Material You, but it no longer changes with your wallpaper.

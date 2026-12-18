@@ -64,6 +64,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -83,6 +85,8 @@ fun MatchPage(id: String, onBack: () -> Unit) {
     if (m != null) LaunchedEffect(m.id) { TeamSheets.load(m) }
     // Synced scorers, or those found on opening (older results, football-data.org matches).
     val events = m?.events?.ifEmpty { TeamSheets.events[m.id].orEmpty() }.orEmpty()
+    // Who set up each goal comes with the line-ups (ESPN's match summary); none until they've loaded.
+    val assists = (m?.let { TeamSheets.state[it.id] } as? TeamSheets.State.Ready)?.lineups?.assists.orEmpty()
     val title = m?.let { listOfNotNull(it.compName, it.stage.takeIf { s -> s.isNotBlank() }).joinToString(" · ") } ?: "Match"
 
     Page(title, onBack = onBack, large = false) { pad ->
@@ -99,7 +103,7 @@ fun MatchPage(id: String, onBack: () -> Unit) {
         val reasons = remember(m, Store.follows, Store.leagues, Store.bigTeams, Store.settings) { Rules.reasons(m, Store.config(), finished = m.hasScore) }
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(bottom = 32.dp)) {
             item(key = "hero") { Hero(m, now) }
-            if (events.isNotEmpty()) item(key = "events") { Events(events) }
+            if (events.isNotEmpty()) item(key = "events") { Events(events, assists) }
             item(key = "about") { About(m, reasons) }
             if (!m.hasScore && m.status != Status.CANCELLED) item(key = "reminders") { RemindersGroup(m) }
             if (TeamSheets.available(m)) item(key = "lineups") { LineupsSection(m, events) }
@@ -181,10 +185,10 @@ private fun FaceOffTeam(t: Team, won: Boolean?, modifier: Modifier) {
 
 /**
  * Who scored and when, as on a scoreboard: home goals on the left, away goals on the right, in match order,
- * with red cards in between. Penalties say (pen), own goals (og).
+ * with red cards in between. Penalties say (pen), own goals (og). Under a goal, who set it up, when ESPN says.
  */
 @Composable
-private fun Events(events: List<MatchEvent>) {
+private fun Events(events: List<MatchEvent>, assists: List<Assist>) {
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         events.forEach { e ->
@@ -196,11 +200,12 @@ private fun Events(events: List<MatchEvent>) {
                     else -> {}
                 }
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            val by = assistFor(e, events, assists)?.let { "Assist: ${Player(it.by, "", "", false).surname}" }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    if (e.home) EventText(text, e.minute, home = true)
+                    if (e.home) EventText(text, by, e.minute, home = true)
                 }
-                Box(Modifier.width(36.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.width(36.dp).height(20.dp), contentAlignment = Alignment.Center) {
                     if (e.kind == EventKind.RED_CARD) {
                         Box(Modifier.size(width = 10.dp, height = 14.dp).clip(RoundedCornerShape(2.dp)).background(scheme.error))
                     } else {
@@ -208,7 +213,7 @@ private fun Events(events: List<MatchEvent>) {
                     }
                 }
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (!e.home) EventText(text, e.minute, home = false)
+                    if (!e.home) EventText(text, by, e.minute, home = false)
                 }
             }
         }
@@ -216,12 +221,51 @@ private fun Events(events: List<MatchEvent>) {
 }
 
 @Composable
-private fun EventText(text: String, minute: String, home: Boolean) {
+private fun EventText(text: String, assist: String?, minute: String, home: Boolean) {
     val scheme = MaterialTheme.colorScheme
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (!home && minute.isNotBlank()) Text(minute, style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant, modifier = Modifier.padding(end = 8.dp))
-        Text(text, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        if (home && minute.isNotBlank()) Text(minute, style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
+    Row(verticalAlignment = Alignment.Top) {
+        if (!home && minute.isNotBlank()) Text(minute, style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant, modifier = Modifier.padding(end = 8.dp, top = 1.dp))
+        Column(Modifier.weight(1f, fill = false), horizontalAlignment = if (home) Alignment.End else Alignment.Start) {
+            Text(text, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (assist != null) Text(assist, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (home && minute.isNotBlank()) Text(minute, style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp, top = 1.dp))
+    }
+}
+
+/**
+ * The assist for goal [e]: the same scorer at the same minute, or, when the minutes are written differently, the
+ * scorer's only assisted goal if it's their only goal. Null for own goals, red cards and unassisted goals.
+ */
+internal fun assistFor(e: MatchEvent, events: List<MatchEvent>, assists: List<Assist>): Assist? {
+    if (e.kind != EventKind.GOAL && e.kind != EventKind.PENALTY) return null
+    fun digits(s: String) = s.filter(Char::isDigit)
+    val mine = assists.filter { sameName(e.player, it.scorer) }
+    mine.firstOrNull { digits(it.minute) == digits(e.minute) }?.let { return it }
+    val goals = events.count { (it.kind == EventKind.GOAL || it.kind == EventKind.PENALTY) && sameName(it.player, e.player) }
+    return mine.singleOrNull()?.takeIf { goals == 1 && mine.none { a -> events.any { digits(it.minute) == digits(a.minute) } } }
+}
+
+/** How many goals [p] set up: the roster's own count, or the goals ESPN credits to them, whichever is more. */
+private fun assistCounter(l: Lineup, assists: List<Assist>): (Player) -> Int {
+    val team = l.starters + l.bench
+    val ours = assists.filter { a -> team.any { sameName(a.scorer, it.name) } }
+    return { p -> maxOf(p.assists, ours.count { sameName(it.by, p.name) }) }
+}
+
+/** An assist on a player: "A", or "A2" for two. */
+@Composable
+private fun AssistMark(count: Int, color: Color, modifier: Modifier = Modifier) {
+    Surface(color = color, shape = CircleShape, modifier = modifier) {
+        Box(Modifier.heightIn(min = 16.dp).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+            Text(
+                if (count > 1) "A$count" else "A",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.semantics { contentDescription = if (count > 1) "$count assists" else "Assist" },
+            )
+        }
     }
 }
 
@@ -344,16 +388,19 @@ private fun LineupsSection(m: Match, all: List<MatchEvent>) {
             is TeamSheets.State.Ready -> {
                 val homeEvents = all.filter { it.home }
                 val awayEvents = all.filter { !it.home }
-                Pitch(m, state.lineups, homeEvents, awayEvents)
-                Bench(m.home, state.lineups.home.bench, homeEvents)
-                Bench(m.away, state.lineups.away.bench, awayEvents)
+                val l = state.lineups
+                val homeAssists = remember(l) { assistCounter(l.home, l.assists) }
+                val awayAssists = remember(l) { assistCounter(l.away, l.assists) }
+                Pitch(m, l, homeEvents, awayEvents, homeAssists, awayAssists)
+                Bench(m.home, l.home.bench, homeEvents, homeAssists)
+                Bench(m.away, l.away.bench, awayEvents, awayAssists)
             }
         }
     }
 }
 
 @Composable
-private fun Bench(team: Team, bench: List<Player>, events: List<MatchEvent>) {
+private fun Bench(team: Team, bench: List<Player>, events: List<MatchEvent>, assists: (Player) -> Int) {
     if (bench.isEmpty()) return
     Row(Modifier.padding(start = 16.dp, top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Crest(team, 18.dp)
@@ -364,7 +411,7 @@ private fun Bench(team: Team, bench: List<Player>, events: List<MatchEvent>) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    PlayerList(bench, events)
+    PlayerList(bench, events, assists)
 }
 
 /** How tall one half of the pitch is for this many rows of players: a disc and two lines of name a row. */
@@ -373,12 +420,12 @@ private fun halfHeight(rows: Int) = (rows.coerceAtLeast(4) * 76 + 36).dp
 /**
  * Both starting elevens on one pitch: the away side in the top half attacking down, the home side in the bottom
  * half attacking up, each goalkeeper by their own goal and each team in rows as ESPN's positions place them.
- * Every player is a numbered disc in their team's colour with the surname under it, a ball for each goal, a red
- * card, and an arrow if they went off. The markings keep a real pitch's proportions to its width and are drawn in
+ * Every player is a numbered disc in their team's colour with the surname under it, a ball for each goal, an
+ * "A" for each assist, a red card, and an arrow if they went off. The markings keep a real pitch's proportions to its width and are drawn in
  * the theme's own outline colour over faint mowing stripes, so it sits in light and dark like the rest of the app.
  */
 @Composable
-private fun Pitch(m: Match, lineups: Lineups, homeEvents: List<MatchEvent>, awayEvents: List<MatchEvent>) {
+private fun Pitch(m: Match, lineups: Lineups, homeEvents: List<MatchEvent>, awayEvents: List<MatchEvent>, homeAssists: (Player) -> Int, awayAssists: (Player) -> Int) {
     val scheme = MaterialTheme.colorScheme
     // Rows come defence-first from the goalkeeper; the away half reads goal-down, the home half halfway-down.
     val away = remember(lineups.away.starters) { TeamSheets.rows(lineups.away.starters) }
@@ -424,8 +471,8 @@ private fun Pitch(m: Match, lineups: Lineups, homeEvents: List<MatchEvent>, away
                 }
             }
             Column(Modifier.fillMaxWidth()) {
-                Half(away, awayEvents, m, awayKit, half, home = false, shown.value, Modifier.padding(top = 22.dp, bottom = 10.dp))
-                Half(home, homeEvents, m, homeKit, half, home = true, shown.value, Modifier.padding(top = 10.dp, bottom = 24.dp))
+                Half(away, awayEvents, awayAssists, m, awayKit, half, home = false, shown.value, Modifier.padding(top = 22.dp, bottom = 10.dp))
+                Half(home, homeEvents, homeAssists, m, homeKit, half, home = true, shown.value, Modifier.padding(top = 10.dp, bottom = 24.dp))
             }
             TeamTag(m.away, Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 12.dp))
             TeamTag(m.home, Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 12.dp))
@@ -459,7 +506,7 @@ private fun TeamTag(team: Team, modifier: Modifier) {
 
 /** One team's half: rows listed top to bottom, the goalkeeper's row coming in first. */
 @Composable
-private fun Half(rows: List<List<Player>>, events: List<MatchEvent>, m: Match, kit: Color?, height: androidx.compose.ui.unit.Dp, home: Boolean, shown: Float, modifier: Modifier) {
+private fun Half(rows: List<List<Player>>, events: List<MatchEvent>, assists: (Player) -> Int, m: Match, kit: Color?, height: androidx.compose.ui.unit.Dp, home: Boolean, shown: Float, modifier: Modifier) {
     Column(modifier.fillMaxWidth().height(height), verticalArrangement = Arrangement.SpaceEvenly) {
         rows.forEachIndexed { i, row ->
             val order = if (home) rows.size - 1 - i else i
@@ -476,7 +523,7 @@ private fun Half(rows: List<List<Player>>, events: List<MatchEvent>, m: Match, k
             ) {
                 // The away side faces the other way, so its left flank is on the viewer's right.
                 (if (home) row else row.reversed()).forEach { p ->
-                    PitchPlayer(p, events.filter { sameName(it.player, p.name) }, home, kit, m, Modifier.weight(1f))
+                    PitchPlayer(p, events.filter { sameName(it.player, p.name) }, assists(p), home, kit, m, Modifier.weight(1f))
                 }
             }
         }
@@ -484,7 +531,7 @@ private fun Half(rows: List<List<Player>>, events: List<MatchEvent>, m: Match, k
 }
 
 @Composable
-private fun PitchPlayer(p: Player, mine: List<MatchEvent>, home: Boolean, kit: Color?, m: Match, modifier: Modifier) {
+private fun PitchPlayer(p: Player, mine: List<MatchEvent>, assists: Int, home: Boolean, kit: Color?, m: Match, modifier: Modifier) {
     val ctx = LocalContext.current
     val scheme = MaterialTheme.colorScheme
     val goals = mine.count { it.kind == EventKind.GOAL || it.kind == EventKind.PENALTY }
@@ -518,6 +565,7 @@ private fun PitchPlayer(p: Player, mine: List<MatchEvent>, home: Boolean, kit: C
                     if (goals > 1) Text("$goals", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 1.dp))
                 }
             }
+            if (assists > 0) AssistMark(assists, scheme.surface, Modifier.align(Alignment.BottomStart))
             if (red) Box(
                 Modifier.align(Alignment.TopStart).padding(start = 3.dp, top = 2.dp)
                     .size(width = 9.dp, height = 12.dp).clip(RoundedCornerShape(2.dp)).background(scheme.error),
@@ -555,7 +603,7 @@ private fun Note(text: String) {
 
 /** One card of players: number, name, goals and cards from the match, came on / went off, and GK/DF/MF/FW. */
 @Composable
-private fun PlayerList(players: List<Player>, events: List<MatchEvent>) {
+private fun PlayerList(players: List<Player>, events: List<MatchEvent>, assists: (Player) -> Int) {
     val scheme = MaterialTheme.colorScheme
     Surface(color = scheme.surfaceContainer, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = 6.dp)) {
@@ -582,6 +630,10 @@ private fun PlayerList(players: List<Player>, events: List<MatchEvent>) {
                         mine.filter { it.kind == EventKind.GOAL || it.kind == EventKind.PENALTY }.forEach {
                             Spacer(Modifier.width(6.dp))
                             Icon(Icons.Rounded.SportsSoccer, "Scored", tint = scheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+                        }
+                        assists(p).takeIf { it > 0 }?.let { n ->
+                            Spacer(Modifier.width(6.dp))
+                            AssistMark(n, scheme.surfaceContainerHighest)
                         }
                         if (mine.any { it.kind == EventKind.RED_CARD }) {
                             Spacer(Modifier.width(6.dp))

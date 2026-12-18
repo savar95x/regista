@@ -193,6 +193,48 @@ class RulesTest {
         assertEquals(m, Match.fromJson(m.toJson())) // survives the cache
     }
 
+    @Test fun parseAssists() {
+        fun roster(side: String, assister: Int = 0) = (1..11).joinToString(",", "[", "]") { n ->
+            """{"starter":true,"jersey":"$n","athlete":{"displayName":"$side $n"},"position":{"abbreviation":"CM"},""" +
+                """"stats":[{"name":"totalGoals","value":0.0},{"name":"goalAssists","abbreviation":"A","value":${if (n == assister) "2.0" else "0.0"}}]}"""
+        }
+        val json = """{
+          "rosters":[{"homeAway":"home","roster":${roster("Home", 8)}},{"homeAway":"away","roster":${roster("Away")}}],
+          "keyEvents":[
+            {"type":{"text":"Goal"},"scoringPlay":true,"clock":{"displayValue":"12'"},
+             "text":"Goal! Arsenal 1, Bournemouth 0. Bukayo Saka (Arsenal) left footed shot from the centre of the box. Assisted by Martin Ødegaard with a through ball.",
+             "participants":[{"athlete":{"displayName":"Bukayo Saka"}},{"athlete":{"displayName":"Martin Ødegaard"}}]},
+            {"type":{"text":"Goal - Header"},"scoringPlay":true,"clock":{"displayValue":"32'"},
+             "text":"Goal! Arsenal 1, Bournemouth 1. James Hill (Bournemouth) header from very close range. Assisted by Christos Tzolis.",
+             "participants":[{"athlete":{"displayName":"James Hill"}},{"athlete":{"displayName":"Christos Tzolis"}}]},
+            {"type":{"text":"Penalty - Scored"},"scoringPlay":true,"clock":{"displayValue":"52'"},
+             "text":"Goal! Arsenal 2, Bournemouth 1. Martin Ødegaard (Arsenal) converts the penalty.",
+             "participants":[{"athlete":{"displayName":"Martin Ødegaard"}},{"athlete":{"displayName":"Ben White"}}]},
+            {"type":{"text":"Own Goal"},"scoringPlay":true,"clock":{"displayValue":"80'"},
+             "text":"Own Goal by Marcos Senesi, Bournemouth. Assisted by Declan Rice.",
+             "participants":[{"athlete":{"displayName":"Marcos Senesi"}}]},
+            {"type":{"text":"Yellow Card"},"clock":{"displayValue":"60'"},"text":"Declan Rice (Arsenal) is shown the yellow card.",
+             "participants":[{"athlete":{"displayName":"Declan Rice"}}]}]}"""
+        val l = TeamSheets.parse(json)!!
+        assertEquals(2, l.home.starters.first { it.number == "8" }.assists)
+        assertEquals(0, l.away.starters.first().assists)
+        assertEquals(listOf(Assist("12'", "Bukayo Saka", "Martin Ødegaard"), Assist("32'", "James Hill", "Christos Tzolis")), l.assists)
+
+        val events = listOf(
+            MatchEvent("12'", true, EventKind.GOAL, "B. Saka"),
+            MatchEvent("32'", false, EventKind.GOAL, "J. Hill"),
+            MatchEvent("52'", true, EventKind.PENALTY, "M. Ødegaard"),
+        )
+        assertEquals("Martin Ødegaard", assistFor(events[0], events, l.assists)?.by)
+        assertEquals("Christos Tzolis", assistFor(events[1], events, l.assists)?.by)
+        assertNull(assistFor(events[2], events, l.assists))
+        // A minute that doesn't line up still finds the scorer's one assisted goal.
+        val other = listOf(MatchEvent("11'", true, EventKind.GOAL, "B. Saka"))
+        assertEquals("Martin Ødegaard", assistFor(other[0], other, l.assists)?.by)
+        // No key events: no assists, line-ups still parse.
+        assertEquals(emptyList<Assist>(), TeamSheets.assists(org.json.JSONObject("{}")))
+    }
+
     @Test fun findsEspnTwinOfFootballDataMatch() {
         val fd = m(t("fd:354", "Crystal Palace FC"), t("fd:66", "Manchester United FC"), id = "fd:1").copy(kickoff = 1_000_000_000L)
         val espn = m(t("384", "Crystal Palace"), t("360", "Manchester United"), id = "740001").copy(kickoff = 1_000_000_000L)
