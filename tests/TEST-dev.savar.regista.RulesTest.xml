@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.savar.regista.RulesTest" tests="25" skipped="0" failures="0" errors="0" timestamp="2026-12-18T20:53:21.327Z" hostname="runnervmee2he" time="7.406">
+  <properties/>
+  <testcase name="parseEspnGoalsAndCards" classname="dev.savar.regista.RulesTest" time="3.828"/>
+  <testcase name="versions" classname="dev.savar.regista.RulesTest" time="0.049"/>
+  <testcase name="wholeLeagueFollow" classname="dev.savar.regista.RulesTest" time="0.036"/>
+  <testcase name="parseEspn" classname="dev.savar.regista.RulesTest" time="0.033"/>
+  <testcase name="followMatchesByNameAcrossSources" classname="dev.savar.regista.RulesTest" time="0.038"/>
+  <testcase name="eloTopN" classname="dev.savar.regista.RulesTest" time="0.035"/>
+  <testcase name="sameKickoffKeepsItsOrder" classname="dev.savar.regista.RulesTest" time="0.032"/>
+  <testcase name="monthsAndDays" classname="dev.savar.regista.RulesTest" time="0.032"/>
+  <testcase name="teamSheets" classname="dev.savar.regista.RulesTest" time="0.046"/>
+  <testcase name="parseFootballData" classname="dev.savar.regista.RulesTest" time="0.03"/>
+  <testcase name="smallGamesIgnored" classname="dev.savar.regista.RulesTest" time="0.031"/>
+  <testcase name="nationElo" classname="dev.savar.regista.RulesTest" time="0.024"/>
+  <testcase name="search" classname="dev.savar.regista.RulesTest" time="0.033"/>
+  <testcase name="findsEspnTwinOfFootballDataMatch" classname="dev.savar.regista.RulesTest" time="0.03"/>
+  <testcase name="elo" classname="dev.savar.regista.RulesTest" time="0.029"/>
+  <testcase name="names" classname="dev.savar.regista.RulesTest" time="0.024"/>
+  <testcase name="everyMatchFollow" classname="dev.savar.regista.RulesTest" time="0.02"/>
+  <testcase name="bigVsBigIsBig_evenIfNotFollowed" classname="dev.savar.regista.RulesTest" time="0.021"/>
+  <testcase name="pitchRows" classname="dev.savar.regista.RulesTest" time="0.022"/>
+  <testcase name="knockouts" classname="dev.savar.regista.RulesTest" time="0.019"/>
+  <testcase name="derbyNamed" classname="dev.savar.regista.RulesTest" time="0.02"/>
+  <testcase name="parseAssists" classname="dev.savar.regista.RulesTest" time="0.04"/>
+  <testcase name="parseEspnScore" classname="dev.savar.regista.RulesTest" time="0.038"/>
+  <testcase name="stageRank" classname="dev.savar.regista.RulesTest" time="0.029"/>
+  <testcase name="bigGamesOnlyFollow" classname="dev.savar.regista.RulesTest" time="0.024"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

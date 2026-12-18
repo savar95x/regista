@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.savar.regista.Screenshots" tests="23" skipped="0" failures="0" errors="0" timestamp="2026-12-18T20:53:28.754Z" hostname="runnervmee2he" time="12.894">
+  <properties/>
+  <testcase name="matchShootout" classname="dev.savar.regista.Screenshots" time="5.163"/>
+  <testcase name="matchFinishedFull" classname="dev.savar.regista.Screenshots" time="0.969"/>
+  <testcase name="settingsDarkFull" classname="dev.savar.regista.Screenshots" time="0.728"/>
+  <testcase name="upNextLight" classname="dev.savar.regista.Screenshots" time="0.369"/>
+  <testcase name="settingsLightFull" classname="dev.savar.regista.Screenshots" time="0.474"/>
+  <testcase name="league" classname="dev.savar.regista.Screenshots" time="0.307"/>
+  <testcase name="bigScrolled" classname="dev.savar.regista.Screenshots" time="0.409"/>
+  <testcase name="upNextLeague" classname="dev.savar.regista.Screenshots" time="0.268"/>
+  <testcase name="update" classname="dev.savar.regista.Screenshots" time="0.3"/>
+  <testcase name="settingsBlack" classname="dev.savar.regista.Screenshots" time="0.467"/>
+  <testcase name="upNextDark" classname="dev.savar.regista.Screenshots" time="0.291"/>
+  <testcase name="matchUpcoming" classname="dev.savar.regista.Screenshots" time="0.23"/>
+  <testcase name="big" classname="dev.savar.regista.Screenshots" time="0.34"/>
+  <testcase name="leagues" classname="dev.savar.regista.Screenshots" time="0.281"/>
+  <testcase name="empty" classname="dev.savar.regista.Screenshots" time="0.255"/>
+  <testcase name="upNextBlackWarning" classname="dev.savar.regista.Screenshots" time="0.286"/>
+  <testcase name="following" classname="dev.savar.regista.Screenshots" time="0.226"/>
+  <testcase name="resultsLight" classname="dev.savar.regista.Screenshots" time="0.218"/>
+  <testcase name="results" classname="dev.savar.regista.Screenshots" time="0.227"/>
+  <testcase name="settings" classname="dev.savar.regista.Screenshots" time="0.245"/>
+  <testcase name="followingLeagues" classname="dev.savar.regista.Screenshots" time="0.249"/>
+  <testcase name="whatsNew" classname="dev.savar.regista.Screenshots" time="0.213"/>
+  <testcase name="matchFinished" classname="dev.savar.regista.Screenshots" time="0.324"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
