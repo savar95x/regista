@@ -1,12 +1,15 @@
 # Changelog
 
-## [0.9.19] - 2026-12-18
+## [0.9.20] - 2026-12-18
 - Following: each team shows its next match; tap the team to open its match page.
 - Unfollowing a team can be undone from the snackbar.
 - Match page: Follow either team with one tap, and Add to calendar (opens your calendar app, pre-filled).
 - Up next: tap the "Next reminder" line to open that match.
 - "Big games only" teams now read "Big game for Como" instead of "Como · big game".
 - If the first fetch fails, there's a Try again button instead of an endless spinner.
+
+## [0.9.19] - 2026-12-18
+- **New app icon**: a dark whistle on lime. Notifications and the themed icon use the whistle too.
 
 ## [0.9.18] - 2026-12-18
 - **Follow a cup**: Following → Follow a league now has a Cups section (Copa del Rey, FA Cup, Carabao Cup, Coppa Italia, DFB-Pokal, Coupe de France, Supercopa, UEFA Super Cup). Follow one for a reminder before every one of its matches. Followed cups show under Leagues on the Following tab.

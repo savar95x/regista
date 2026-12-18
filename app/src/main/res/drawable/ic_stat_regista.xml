@@ -8,18 +8,20 @@
     <group
         android:pivotX="54"
         android:pivotY="54"
-        android:scaleX="2.2217"
-        android:scaleY="2.2217">
-        <group android:translateX="-2.528" android:translateY="-1.556">
-            <path
-                android:pathData="M42,72 L42,40 M42,54 C42,45.5 48.5,40 58,40"
-                android:strokeColor="#FFFFFFFF"
-                android:strokeWidth="8.2"
-                android:strokeLineCap="round"
-                android:strokeLineJoin="round" />
+        android:scaleX="2.2680"
+        android:scaleY="2.2680">
+        <group
+            android:translateX="-3.300"
+            android:translateY="1.700">
+            <group
+                android:pivotX="54"
+                android:pivotY="54"
+                android:rotation="-20">
+                <path
+                    android:fillType="evenOdd"
+                    android:fillColor="#FFFFFFFF"
+                    android:pathData="M54,40 L78,40 Q81,40 81,43 L81,47 Q81,50 78,50 L67.5,50 A16,16 0 1 1 54,40 Z M46.8,56 a5.2,5.2 0 1,0 10.4,0 a5.2,5.2 0 1,0 -10.4,0 Z" />
+            </group>
         </group>
-        <path
-            android:pathData="M63.17,38.444 a4.8,4.8 0 1,1 9.60,0 a4.8,4.8 0 1,1 -9.60,0"
-            android:fillColor="#FFFFFFFF" />
     </group>
 </vector>
