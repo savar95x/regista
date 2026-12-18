@@ -59,7 +59,7 @@ shows what's missing). What changed in each version is in [CHANGELOG.md](CHANGEL
 
 <p align="center"><img src="docs/family.png" width="420" alt="Aria, Minutia, Hiatus and Regista icons" /></p>
 
-Four small Android apps built to look and behave like one set: the same icon style, Material 3 Expressive with your
+Four small Android apps built to look and behave like one set: Material 3 Expressive with your
 wallpaper's colours, pure black mode, the same settings layout, and in-app updates
 from GitHub Releases.
 

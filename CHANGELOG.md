@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.9.19] - 2026-12-18
+- **New app icon**: a dark whistle on lime. Notifications and the themed icon use the whistle too.
+
 ## [0.9.18] - 2026-12-18
 - **Follow a cup**: Following → Follow a league now has a Cups section (Copa del Rey, FA Cup, Carabao Cup, Coppa Italia, DFB-Pokal, Coupe de France, Supercopa, UEFA Super Cup). Follow one for a reminder before every one of its matches. Followed cups show under Leagues on the Following tab.
 

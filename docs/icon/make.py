@@ -1,73 +1,55 @@
 """
-Regista's launcher icon: a lowercase "r" (the regista) playing a ball forward, which doubles as a reminder's
-notification dot (Dec 2026, replacing the six switchable icons). Chalk #F3EFE6 on night ink #121A2A with a
-floodlight-gold ball #F2C14E; the family's 8.2 stroke, round ends.
-Drawn in the 108-unit adaptive-icon canvas, scaled to ~80 px on an OxygenOS home screen and optically centred
-(half-way between its outline's centre and its centre of mass).
+Regista's launcher icon: a solid ink whistle #0F2418, tilted 20 degrees, on a lime tile #D9F84A to #C2EB2A
+(owner's pick, Dec 2026, replacing the "r and gold ball" of 0.9.17). The whistle's ring is a hole (even-odd fill),
+so it reads the same in the themed (monochrome) icon and in the status bar.
+Drawn in the 108-unit adaptive-icon canvas; the launcher shows the middle 72 units.
 
   python3 docs/icon/make.py          # preview: icon.png (big and small)
   python3 docs/icon/make.py --write  # regenerate the drawables and the mipmap in app/src/main/res
 
-Needs rsvg-convert and Pillow.
+Needs cairosvg and Pillow.
 """
-import os, sys, re, xml.etree.ElementTree as ET
-from PIL import Image
-sys.path.insert(0, os.path.dirname(__file__))
+import io, os, sys
+import cairosvg
+from PIL import Image, ImageDraw
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
-from lib import fit, optical, render, BG, W
 
-C, A = "#F3EFE6", "#F2C14E"
+INK, LIME1, LIME2 = "#0F2418", "#D9F84A", "#C2EB2A"
+SCALE, DX, DY, ROT = 0.8, -1, 3, -20   # size on the tile, optical nudge, tilt
+WHISTLE = ("M54,40 L78,40 Q81,40 81,43 L81,47 Q81,50 78,50 L67.5,50 A16,16 0 1 1 54,40 Z "
+           "M46.8,56 a5.2,5.2 0 1,0 10.4,0 a5.2,5.2 0 1,0 -10.4,0 Z")
 
-MARK = (f'<path d="M42,72 L42,40 M42,54 C42,45.5 48.5,40 58,40" fill="none" stroke="{C}" stroke-width="{W}" '
-        f'stroke-linecap="round" stroke-linejoin="round"/>'
-        f'<circle cx="70.5" cy="40" r="4.8" fill="{A}"/>')
+def svg_mark(fill, scale=SCALE, dx=DX, dy=DY):
+    return (f'<g transform="translate(54 54) scale({scale}) translate(-54 -54) translate({dx} {dy}) rotate({ROT} 54 54)">'
+            f'<path fill-rule="evenodd" fill="{fill}" d="{WHISTLE}"/></g>')
 
-def status_placement(inner):
-    # fill ~84% of a 24dp status icon, centred by outline
-    _f, _m, pts = render(inner, "tmp_stat", 1.0, px=360)
-    for f in os.listdir("."):
-        if f.startswith("tmp_stat"): os.remove(f)
-    xs = [a for a, _ in pts]; ys = [b for _, b in pts]; k = 360 / 70
-    w = (max(xs) - min(xs)) / k; h = (max(ys) - min(ys)) / k
-    cx = 19 + (min(xs) + max(xs)) / 2 / k; cy = 19 + (min(ys) + max(ys)) / 2 / k
-    return 0.84 * 108 / max(w, h), 54 - cx, 54 - cy
+def png(inner, px, view=(18, 18, 72, 72), bg=True):
+    back = (f'<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{LIME1}"/>'
+            f'<stop offset="1" stop-color="{LIME2}"/></linearGradient></defs><rect width="108" height="108" fill="url(#g)"/>') if bg else ""
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{" ".join(map(str, view))}" width="{px}" height="{px}">'
+           f'{back}{inner}</svg>')
+    return Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode()))).convert("RGBA")
 
-def circle_path(cx, cy, r):
-    return f"M{cx - r:.2f},{cy} a{r},{r} 0 1,1 {2 * r:.2f},0 a{r},{r} 0 1,1 {-2 * r:.2f},0"
+def circle(im):
+    w = im.width; m = Image.new("L", (w * 4, w * 4), 0)
+    ImageDraw.Draw(m).ellipse((0, 0, w * 4 - 1, w * 4 - 1), fill=255)
+    out = im.copy(); out.putalpha(m.resize((w, w), Image.LANCZOS)); return out
 
-def to_android(svg_inner, mono=False, indent="        "):
-    root = ET.fromstring(f'<g xmlns="http://www.w3.org/2000/svg">{svg_inner}</g>')
-    out = []
-    def colour(c): return "#FFFFFFFF" if mono else "#FF" + c.lstrip("#").upper()
-    def walk(el, tx=0.0, ty=0.0):
-        tag = el.tag.split('}')[-1]
-        if tag == "g":
-            m = re.search(r"translate\(([-\d.]+)[ ,]+([-\d.]+)\)", el.get("transform", ""))
-            dx, dy = (float(m.group(1)), float(m.group(2))) if m else (0, 0)
-            for c in el: walk(c, tx + dx, ty + dy)
-            return
-        if tag == "circle":
-            d = circle_path(float(el.get("cx")) + tx, float(el.get("cy")) + ty, float(el.get("r")))
-            out.append(f'{indent}<path\n{indent}    android:pathData="{d}"\n{indent}    android:fillColor="{colour(el.get("fill"))}" />')
-            return
-        if tag == "path":
-            d = el.get("d")
-            if tx or ty:  # wrap in a translated group to keep path data exact
-                out.append(f'{indent}<group android:translateX="{tx:.3f}" android:translateY="{ty:.3f}">')
-            ind = indent + ("    " if (tx or ty) else "")
-            attrs = [f'android:pathData="{d}"']
-            fill = el.get("fill")
-            if fill and fill != "none": attrs.append(f'android:fillColor="{colour(fill)}"')
-            if el.get("stroke"):
-                attrs += [f'android:strokeColor="{colour(el.get("stroke"))}"', f'android:strokeWidth="{el.get("stroke-width")}"']
-                if el.get("stroke-linecap"): attrs.append(f'android:strokeLineCap="{el.get("stroke-linecap")}"')
-                if el.get("stroke-linejoin"): attrs.append(f'android:strokeLineJoin="{el.get("stroke-linejoin")}"')
-            out.append(f"{ind}<path\n" + "\n".join(f"{ind}    {a}" for a in attrs[:-1]) + f"\n{ind}    {attrs[-1]} />")
-            if tx or ty: out.append(f"{indent}</group>")
-    walk(root)
-    return "\n".join(out)
+def preview(out="icon.png"):
+    a, b = circle(png(svg_mark(INK), 300)), circle(png(svg_mark(INK), 120))
+    sheet = Image.new("RGBA", (24 + a.width + 24 + b.width + 24, 24 + a.height + 24), "#FFFFFF")
+    sheet.alpha_composite(a, (24, 24)); sheet.alpha_composite(b, (24 + a.width + 24, 24 + (a.height - b.height) // 2))
+    sheet.save(out)
+    return a
 
-def vector(inner, scale, mono, size=108, comment=""):
+def status_placement():
+    # the unscaled, untranslated whistle's outline in the 108 canvas, to fill ~84% of a 24dp icon
+    im = png(svg_mark("#000", 1, 0, 0), 1080, view=(0, 0, 108, 108), bg=False)
+    x0, y0, x1, y1 = im.getchannel("A").getbbox(); k = 10
+    w, h = (x1 - x0) / k, (y1 - y0) / k
+    return 0.84 * 108 / max(w, h), 54 - (x0 + x1) / 2 / k, 54 - (y0 + y1) / 2 / k
+
+def vector(colour, scale, dx, dy, size=108, comment=""):
     return f'''<?xml version="1.0" encoding="utf-8"?>
 <!-- {comment} Generated by docs/icon/make.py; don't edit by hand. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
@@ -80,38 +62,66 @@ def vector(inner, scale, mono, size=108, comment=""):
         android:pivotY="54"
         android:scaleX="{scale:.4f}"
         android:scaleY="{scale:.4f}">
-{to_android(inner, mono)}
+        <group
+            android:translateX="{dx:.3f}"
+            android:translateY="{dy:.3f}">
+            <group
+                android:pivotX="54"
+                android:pivotY="54"
+                android:rotation="{ROT}">
+                <path
+                    android:fillType="evenOdd"
+                    android:fillColor="{colour}"
+                    android:pathData="{WHISTLE}" />
+            </group>
+        </group>
     </group>
 </vector>
 '''
 
-def preview(g, s, out="icon.png"):
-    big, _m, _p = render(g, "tmp_big", s, px=300)
-    small, _m, _p = render(g, "tmp_small", s, px=120)
-    a, b = Image.open(big), Image.open(small)
-    sheet = Image.new("RGBA", (24 + a.width + 24 + b.width + 24, 24 + a.height + 24), "#FFFFFF")
-    sheet.alpha_composite(a, (24, 24))
-    sheet.alpha_composite(b, (24 + a.width + 24, 24 + (a.height - b.height) // 2))
-    sheet.save(out)
-    for f in os.listdir("."):
-        if f.startswith("tmp_"): os.remove(f)
+BACKGROUND = f'''<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher background. Generated by docs/icon/make.py; don't edit by hand. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="0"
+                android:startY="0"
+                android:endX="108"
+                android:endY="108">
+                <item android:offset="0" android:color="#FF{LIME1[1:].upper()}" />
+                <item android:offset="1" android:color="#FF{LIME2[1:].upper()}" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>
+'''
 
 if __name__ == "__main__":
-    s = fit(MARK)
-    g = optical(MARK, s)
-    preview(g, s)
+    big = preview()
+    if "--family" in sys.argv:  # Regista's circle in the family picture (four 256 px circles, 304 px apart)
+        fam = Image.open(os.path.join("..", "family.png")).convert("RGBA")
+        fam.paste(Image.new("RGBA", (256, 256), (0, 0, 0, 0)), (912, 0))
+        fam.alpha_composite(circle(png(svg_mark(INK), 256)), (912, 0)); fam.save(os.path.join("..", "family.png"))
     if "--write" in sys.argv:
         res = os.path.join("..", "..", "app", "src", "main", "res")
-        open(os.path.join(res, "drawable", "ic_launcher_fg.xml"), "w").write(vector(g, s, False, comment="Launcher foreground."))
-        open(os.path.join(res, "drawable", "ic_launcher_mono.xml"), "w").write(vector(g, s, True, comment="Themed-icon layer."))
-        ss, tx, ty = status_placement(MARK)
-        stat = f'<g transform="translate({tx:.3f} {ty:.3f})">{MARK}</g>'
-        open(os.path.join(res, "drawable", "ic_stat_regista.xml"), "w").write(vector(stat, ss, True, size=24, comment="Status-bar icon."))
-        open(os.path.join(res, "mipmap-anydpi-v26", "ic_launcher.xml"), "w").write('''<?xml version="1.0" encoding="utf-8"?>
+        def put(path, text): open(os.path.join(res, path), "w").write(text)
+        put("drawable/ic_launcher_bg.xml", BACKGROUND)
+        put("drawable/ic_launcher_fg.xml", vector("#FF" + INK[1:].upper(), SCALE, DX, DY, comment="Launcher foreground."))
+        put("drawable/ic_launcher_mono.xml", vector("#FFFFFFFF", SCALE, DX, DY, comment="Themed-icon layer."))
+        ss, tx, ty = status_placement()
+        put("drawable/ic_stat_regista.xml", vector("#FFFFFFFF", ss, tx, ty, size=24, comment="Status-bar icon."))
+        put("mipmap-anydpi-v26/ic_launcher.xml", '''<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/icon_bg" />
+    <background android:drawable="@drawable/ic_launcher_bg" />
     <foreground android:drawable="@drawable/ic_launcher_fg" />
     <monochrome android:drawable="@drawable/ic_launcher_mono" />
 </adaptive-icon>
 ''')
-        print("wrote the icon at scale", round(s, 4))
+        print("wrote the icon; status scale", round(ss, 4))
