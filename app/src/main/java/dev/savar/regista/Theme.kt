@@ -5,20 +5,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.Font
 import android.content.Context
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -77,11 +75,7 @@ fun RegistaTheme(content: @Composable () -> Unit) {
     val ctx = LocalContext.current
     ThemePrefs.load(ctx)
     val dark = isAppDark()
-    val base = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
-        dark -> darkColorScheme()
-        else -> lightColorScheme()
-    }
+    val base = if (dark) DarkColors else LightColors
     val scheme = if (dark && ThemePrefs.pureBlack) base.pureBlack() else base
     // Regista's one font, Barlow, on Material 3's stock type scale.
     val typography = remember { Typography().withFamily(Barlow) }
@@ -103,6 +97,89 @@ fun RegistaTheme(content: @Composable () -> Unit) {
         content = content,
     )
 }
+
+/**
+ * Regista's own colours (since 0.9.20, owner's ask): Material 3's tonal-spot scheme from the icon's lime #CDF13A,
+ * the same recipe Android uses for wallpaper colours, but fixed. Generated with material-color-utilities
+ * (SchemeTonalSpot, contrast 0); regenerate both together if the seed changes.
+ */
+private val LightColors = lightColorScheme(
+    primary = Color(0xFF566422),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFDAEB99),
+    onPrimaryContainer = Color(0xFF3F4C0A),
+    inversePrimary = Color(0xFFBECE7F),
+    secondary = Color(0xFF5C6146),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFE1E6C3),
+    onSecondaryContainer = Color(0xFF444930),
+    tertiary = Color(0xFF3A665D),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFBDECE0),
+    onTertiaryContainer = Color(0xFF214E46),
+    background = Color(0xFFFBFAED),
+    onBackground = Color(0xFF1B1C15),
+    surface = Color(0xFFFBFAED),
+    onSurface = Color(0xFF1B1C15),
+    surfaceVariant = Color(0xFFE3E4D3),
+    onSurfaceVariant = Color(0xFF46483C),
+    surfaceTint = Color(0xFF566422),
+    inverseSurface = Color(0xFF303129),
+    inverseOnSurface = Color(0xFFF2F1E5),
+    error = Color(0xFFBA1A1A),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFFFDAD6),
+    onErrorContainer = Color(0xFF93000A),
+    outline = Color(0xFF77786A),
+    outlineVariant = Color(0xFFC7C8B8),
+    scrim = Color(0xFF000000),
+    surfaceBright = Color(0xFFFBFAED),
+    surfaceContainer = Color(0xFFEFEEE2),
+    surfaceContainerHigh = Color(0xFFEAE9DC),
+    surfaceContainerHighest = Color(0xFFE4E3D7),
+    surfaceContainerLow = Color(0xFFF5F4E8),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceDim = Color(0xFFDBDBCE),
+)
+
+private val DarkColors = darkColorScheme(
+    primary = Color(0xFFBECE7F),
+    onPrimary = Color(0xFF2A3400),
+    primaryContainer = Color(0xFF3F4C0A),
+    onPrimaryContainer = Color(0xFFDAEB99),
+    inversePrimary = Color(0xFF566422),
+    secondary = Color(0xFFC4CAA8),
+    onSecondary = Color(0xFF2E331B),
+    secondaryContainer = Color(0xFF444930),
+    onSecondaryContainer = Color(0xFFE1E6C3),
+    tertiary = Color(0xFFA1D0C5),
+    onTertiary = Color(0xFF043730),
+    tertiaryContainer = Color(0xFF214E46),
+    onTertiaryContainer = Color(0xFFBDECE0),
+    background = Color(0xFF13140D),
+    onBackground = Color(0xFFE4E3D7),
+    surface = Color(0xFF13140D),
+    onSurface = Color(0xFFE4E3D7),
+    surfaceVariant = Color(0xFF46483C),
+    onSurfaceVariant = Color(0xFFC7C8B8),
+    surfaceTint = Color(0xFFBECE7F),
+    inverseSurface = Color(0xFFE4E3D7),
+    inverseOnSurface = Color(0xFF303129),
+    error = Color(0xFFFFB4AB),
+    onError = Color(0xFF690005),
+    errorContainer = Color(0xFF93000A),
+    onErrorContainer = Color(0xFFFFDAD6),
+    outline = Color(0xFF919283),
+    outlineVariant = Color(0xFF46483C),
+    scrim = Color(0xFF000000),
+    surfaceBright = Color(0xFF393A31),
+    surfaceContainer = Color(0xFF1F2019),
+    surfaceContainerHigh = Color(0xFF292B23),
+    surfaceContainerHighest = Color(0xFF34352D),
+    surfaceContainerLow = Color(0xFF1B1C15),
+    surfaceContainerLowest = Color(0xFF0E0F08),
+    surfaceDim = Color(0xFF13140D),
+)
 
 /** Regista's font, built into the app (res/font, SIL Open Font License). */
 val Barlow = FontFamily(

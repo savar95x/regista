@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.9.20] - 2026-12-18
+- **Regista's own colours**: a soft lime and olive scheme taken from the whistle icon, in light, dark and pure black. It's still Material You, but it no longer changes with your wallpaper.
+
 ## [0.9.19] - 2026-12-18
 - **New app icon**: a dark whistle on lime. Notifications and the themed icon use the whistle too.
 
