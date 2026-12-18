@@ -82,6 +82,12 @@ object Comps {
     /** Leagues whose team lists seed the search (clubs). */
     val clubLeagues = listOf(EPL, LALIGA, SERIE_A, BUNDESLIGA, LIGUE_1, PRIMEIRA, EREDIVISIE, SCOTLAND, UCL, UEL, UECL)
 
+    /**
+     * Domestic cups and super cups you can follow whole (Following → Follow a league → Cups). No team list of their
+     * own: every club in them is already in [clubLeagues] or plays in the lower divisions.
+     */
+    val cups = listOf(COPA_DEL_REY, FA_CUP, LEAGUE_CUP, COPPA_ITALIA, DFB_POKAL, COUPE_DE_FRANCE, SUPERCOPA, SUPER_CUP)
+
     /** Competitions whose team lists seed the search (national teams). */
     val nationLists = listOf(NATIONS, WORLD_CUP, FRIENDLY, COPA_AMERICA)
 

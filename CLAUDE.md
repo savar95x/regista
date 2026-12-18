@@ -38,7 +38,7 @@ material3 pinned to 1.5.0-alpha27 for the Expressive APIs.
 |---|---|
 | `Model.kt` | `Team`, `Match` (stageRank 1 = last 16 … 4 = final; final score + shoot-out once FINISHED; `events` = goals and red cards from ESPN's scoreboard `details`, since 0.9.6), `Follow` (`ALL` / `BIG`), JSON. `Match.ORDER` (kick-off, competition, home team, id) is the one sort for fixtures, so same-time matches never reshuffle. |
 | `Names.kt` | Name canonicalisation shared by every source + ClubElo ("Manchester United FC" → "man united"). Follows and big teams match by id **or** canonical name, so the football-data.org fallback (different ids) still works. |
-| `Comps.kt` | Watched competitions (ESPN slugs), display names, football-data.org code map, `stageRank()` parser. |
+| `Comps.kt` | Watched competitions (ESPN slugs), display names, football-data.org code map, `stageRank()` parser. `clubLeagues` (followable, with team pages) and `cups` (followable whole from the Leagues page's Cups section since 0.9.18, no team page). |
 | `Rules.kt` | The product logic: `reasons(match)` → Following / BigGame / Derby / Knockout / BigMatch. Default big teams, derby list, per-competition knockout depth. Unit-tested in `RulesTest`. |
 | `Sources.kt` | `Espn` (scoreboard per competition with a date range, team lists, best-effort player search), `FootballData` (v4, token, 10-day windows), `Elo` (api.clubelo.com CSV → rank by canonical name). |
 | `Store.kt` | All state as Compose state; prefs + JSON files (`matches.json`, `teams.json`, `elo.json`). Every mutation reschedules reminders. |
