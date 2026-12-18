@@ -36,7 +36,7 @@ follow and the big games you'd hate to miss, even between teams you don't follow
 - Rebuilt after reboots, updates and time-zone changes
 
 **Settings**
-- Theme (System / Light / Dark), pure black, the app's font, and a choice of app icons
+- Theme (Auto / Light / Dark) and pure black
 - Updates from inside the app: a card on Up next when a new version is out
 
 Fixtures come from ESPN's public API (no key): the big five leagues, Champions/Europa/Conference League, cups,
@@ -59,8 +59,8 @@ shows what's missing). What changed in each version is in [CHANGELOG.md](CHANGEL
 
 <p align="center"><img src="docs/family.png" width="420" alt="Aria, Minutia, Hiatus and Regista icons" /></p>
 
-Four small Android apps built to look and behave like one set: same icon palette, Material 3 Expressive with your
-wallpaper's colours, pure black mode, any Google Font for the app, the same settings layout, and in-app updates
+Four small Android apps built to look and behave like one set: the same icon style, Material 3 Expressive with your
+wallpaper's colours, pure black mode, the same settings layout, and in-app updates
 from GitHub Releases.
 
 | | |

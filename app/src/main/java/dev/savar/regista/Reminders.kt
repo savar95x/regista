@@ -197,7 +197,7 @@ object Reminders {
         )
         val sub = listOfNotNull(reason?.label, m.stage.takeIf { it.isNotBlank() && reason !is Reason.Knockout }).joinToString(" · ")
         return Notification.Builder(ctx, lead.channel)
-            .setSmallIcon(AppIcon.current(ctx).status)
+            .setSmallIcon(R.drawable.ic_stat_regista)
             .setContentTitle(title)
             .setContentText(text)
             .setSubText(sub.ifBlank { null })

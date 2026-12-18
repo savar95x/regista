@@ -1,11 +1,12 @@
 package dev.savar.regista
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.Font
 import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
@@ -16,20 +17,14 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.core.view.WindowCompat
-import dev.savar.kit.AppFont
-import dev.savar.kit.kitTypography
 import dev.savar.kit.pureBlack
 
 enum class ThemeMode(val label: String) { SYSTEM("Auto"), LIGHT("Light"), DARK("Dark") }
@@ -81,8 +76,6 @@ internal fun isAppDark(): Boolean = when (ThemePrefs.mode) {
 fun RegistaTheme(content: @Composable () -> Unit) {
     val ctx = LocalContext.current
     ThemePrefs.load(ctx)
-    // App font: the kit's, migrating the Google Font Regista used before (prefs "fonts"/"family").
-    AppFont.load(ctx) { ctx.getSharedPreferences("fonts", Context.MODE_PRIVATE).getString("family", null) }
     val dark = isAppDark()
     val base = when {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
@@ -90,12 +83,8 @@ fun RegistaTheme(content: @Composable () -> Unit) {
         else -> lightColorScheme()
     }
     val scheme = if (dark && ThemePrefs.pureBlack) base.pureBlack() else base
-    val font = AppFont.settings
-    val typography = remember(font) {
-        // Barlow is built in (no download); a Google Font picked on the Font page still wins over it.
-        if (font.font == null || font.font in BUNDLED) kitTypography(font.copy(font = null)).withFamily(Barlow)
-        else kitTypography(font)
-    }
+    // Regista's one font, Barlow, on Material 3's stock type scale.
+    val typography = remember { Typography().withFamily(Barlow) }
     val activity = ctx as? android.app.Activity
     val view = LocalView.current
     SideEffect {
@@ -114,8 +103,6 @@ fun RegistaTheme(content: @Composable () -> Unit) {
         content = content,
     )
 }
-
-private val BUNDLED = setOf("Barlow", "Barlow Condensed")
 
 /** Regista's font, built into the app (res/font, SIL Open Font License). */
 val Barlow = FontFamily(

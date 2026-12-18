@@ -2,6 +2,8 @@
 
 package dev.savar.regista
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -12,27 +14,17 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.IconButton
-import dev.savar.kit.AppFont
-import dev.savar.kit.FontPageContent
-import dev.savar.kit.FontSample
-import dev.savar.kit.FontSettings
 import dev.savar.kit.KitNavRow
 import dev.savar.kit.KitPad
 import dev.savar.kit.KitIconTitle
 import dev.savar.kit.KitSegmented
 import dev.savar.kit.PureBlackRow
-import dev.savar.kit.TypefaceContent
 import dev.savar.kit.UpdateRow
 
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.AccountCircle
@@ -40,25 +32,14 @@ import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material.icons.rounded.CalendarViewWeek
 import androidx.compose.material.icons.rounded.Language
-import android.graphics.Typeface
 import android.provider.Settings as AndroidSettings
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -67,9 +48,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -80,21 +59,12 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.DataObject
-import androidx.compose.material.icons.rounded.DateRange
-import androidx.compose.material.icons.rounded.FontDownload
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Surface
 import androidx.compose.material.icons.rounded.NewReleases
@@ -102,38 +72,27 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 /** Sub-pages of Settings: the app font, and its typeface list. */
-private enum class SettingsPage(val depth: Int) { FONT(1), TYPEFACE(2), WHATS_NEW(1) }
-
-/** Sample lines in the font preview. */
-private val FONT_SAMPLE = FontSample("Real Madrid v Barcelona", "LaLiga · Sat 8:30 PM · in 2 days", "Up next")
+private enum class SettingsPage(val depth: Int) { WHATS_NEW(1) }
 
 @Composable
 fun SettingsScreen(
@@ -147,16 +106,11 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     val s = Store.settings
     var page by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
-    val back: () -> Unit = { page = if (page == SettingsPage.TYPEFACE) SettingsPage.FONT else null }
+    val back: () -> Unit = { page = null }
     BackHandler(page != null) { back() }
-    var fontMenu by remember { mutableStateOf(false) }
-    var confirmReset by remember { mutableStateOf(false) }
-    var sourceDialog by remember { mutableStateOf(false) }
     var tokenDialog by remember { mutableStateOf(false) }
     var aheadDialog by remember { mutableStateOf(false) }
     var leadDialog by remember { mutableStateOf(false) }
-    var iconSheet by remember { mutableStateOf(false) }
-    var appIcon by remember { mutableStateOf(AppIcon.current(ctx)) }
     var driveMessage by remember { mutableStateOf<String?>(null) }
     var driveDialog by remember { mutableStateOf(false) }
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
@@ -183,21 +137,6 @@ fun SettingsScreen(
         label = "settings",
     ) { shown ->
     when (shown) {
-        SettingsPage.FONT -> Page("Font", onBack = back, actions = {
-            Box {
-                IconButton(onClick = { fontMenu = true }) { Icon(Icons.Rounded.MoreVert, "More") }
-                DropdownMenu(expanded = fontMenu, onDismissRequest = { fontMenu = false }) {
-                    DropdownMenuItem(text = { Text("Reset to defaults") }, onClick = { fontMenu = false; confirmReset = true })
-                }
-            }
-        }) { pad ->
-            FontPageContent(AppFont.settings, FONT_SAMPLE, onTypeface = { page = SettingsPage.TYPEFACE },
-                onChange = { AppFont.set(ctx, it) }, modifier = Modifier.padding(pad))
-        }
-        SettingsPage.TYPEFACE -> Page("Typeface", onBack = back) { pad ->
-            TypefaceContent(AppFont.settings.font, onPick = { AppFont.set(ctx, AppFont.settings.copy(font = it)) },
-                modifier = Modifier.padding(pad))
-        }
         SettingsPage.WHATS_NEW -> WhatsNewPage(onBack = back)
         null -> Page("Settings", onBack = onBack) { pad ->
     Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
@@ -258,10 +197,6 @@ fun SettingsScreen(
                     }
                 }
                 item { PureBlackRow(ThemePrefs.pureBlack, enabled = isAppDark()) { ThemePrefs.setPureBlack(ctx, it) } }
-                item {
-                    KitNavRow("Font", AppFont.settings.font?.takeUnless { it == "Barlow Condensed" } ?: "Barlow", Icons.Rounded.FontDownload, onClick = { page = SettingsPage.FONT })
-                }
-                item { AppIconRow(appIcon) { iconSheet = true } }
             }
 
             Group("Sync") {
@@ -294,9 +229,6 @@ fun SettingsScreen(
             Group("Data") {
                 item {
                     NavRow(Icons.Rounded.CalendarViewWeek, "Look ahead", (Sync.LOOK_AHEAD.firstOrNull { it.first == s.lookAheadDays }?.second ?: "${s.lookAheadDays} days") + " of fixtures") { aheadDialog = true }
-                }
-                item {
-                    NavRow(Icons.Rounded.DataObject, "Fixtures source", sourceSummary(s)) { sourceDialog = true }
                 }
                 item {
                     NavRow(
@@ -360,16 +292,6 @@ fun SettingsScreen(
             dismissButton = { TextButton(onClick = { driveDialog = false; Drive.disconnect(ctx) }) { Text("Stop syncing") } },
         )
     }
-    if (confirmReset) {
-        AlertDialog(
-            onDismissRequest = { confirmReset = false },
-            title = { Text("Reset font settings?") },
-            text = { Text("Typeface, size, weight and letter spacing go back to their defaults.") },
-            confirmButton = { TextButton(onClick = { AppFont.set(ctx, FontSettings()); confirmReset = false }) { Text("Reset") } },
-            dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancel") } },
-        )
-    }
-    if (iconSheet) AppIconSheet(appIcon, onPick = { AppIcon.set(ctx, it); appIcon = it }, onDismiss = { iconSheet = false })
     if (leadDialog) {
         AlertDialog(
             onDismissRequest = { leadDialog = false },
@@ -429,43 +351,6 @@ fun SettingsScreen(
             confirmButton = { TextButton(onClick = { aheadDialog = false }) { Text("Done") } },
         )
     }
-    if (sourceDialog) {
-        AlertDialog(
-            onDismissRequest = { sourceDialog = false },
-            title = { Text("Fixtures source") },
-            text = {
-                Column {
-                    SourcePref.entries.forEach { p ->
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                                .selectable(selected = s.source == p, role = Role.RadioButton) {
-                                    Store.updateSettings(ctx) { it.copy(source = p) }
-                                    sourceDialog = false
-                                    Sync.syncNow(ctx)
-                                },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = s.source == p, onClick = null)
-                            Spacer(Modifier.width(16.dp))
-                            Column {
-                                Text(p.label, style = MaterialTheme.typography.bodyLarge)
-                                Text(
-                                    when (p) {
-                                        SourcePref.AUTO -> "ESPN, falling back to football-data.org"
-                                        SourcePref.ESPN -> "No key, every competition"
-                                        SourcePref.FOOTBALL_DATA -> "Official API, top leagues + Champions League"
-                                    },
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { sourceDialog = false }) { Text("Done") } },
-        )
-    }
     if (tokenDialog) {
         var token by remember { mutableStateOf(s.fdToken) }
         AlertDialog(
@@ -504,11 +389,6 @@ fun SettingsScreen(
     }
 }
 
-private fun sourceSummary(s: Settings) = when (s.source) {
-    SourcePref.AUTO -> if (s.fdToken.isBlank()) "Automatic: ESPN" else "Automatic: ESPN, then football-data.org"
-    else -> s.source.label
-}
-
 /** A row that leaves the app (a website, system settings): the open-in-new mark instead of a chevron. */
 @Composable
 private fun LinkRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, value: String, onClick: () -> Unit) =
@@ -540,78 +420,6 @@ private fun StatusRow(
             )
         }
         if (ok) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
-    }
-}
-
-/** Launcher-style tile for an app icon: the family's dark tile with the mark, cropped like a launcher does. */
-@Composable
-fun IconTile(icon: AppIcon, size: Dp, modifier: Modifier = Modifier) {
-    Box(
-        modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(Color(0xFF1C1C1E)),
-        contentAlignment = Alignment.Center,
-    ) {
-        // Launchers show the middle ~2/3 of the 108dp adaptive canvas.
-        Image(painterResource(icon.foreground), contentDescription = null, modifier = Modifier.requiredSize(size * 1.5f))
-    }
-}
-
-@Composable
-private fun AppIconRow(icon: AppIcon, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconTile(icon, 40.dp)
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Text("App icon", style = MaterialTheme.typography.bodyLarge)
-            Text(icon.label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-/** Grid of every launcher icon; tapping one switches the home-screen icon straight away. */
-@Composable
-fun AppIconSheet(current: AppIcon, onPick: (AppIcon) -> Unit, onDismiss: () -> Unit) {
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
-            Text("App icon", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 8.dp, bottom = 16.dp))
-            AppIcon.entries.chunked(3).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    row.forEach { icon ->
-                        val selected = icon == current
-                        Column(
-                            Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-                                .selectable(selected = selected, role = Role.RadioButton) { if (!selected) onPick(icon) }
-                                .padding(vertical = 12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            IconTile(icon, 64.dp)
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                icon.label,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-            }
-            Text(
-                "The home screen can take a few seconds to update. If Regista's icon disappears from it, add it again from the app drawer.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-            )
-        }
     }
 }
 

@@ -76,15 +76,13 @@ object Sync {
             val to = today.plusDays(s.lookAheadDays.toLong())
 
             var error: String? = null
-            var result: Pair<List<Match>, String>? = null
-            if (s.source != SourcePref.FOOTBALL_DATA) {
-                result = runCatching { Espn.matches(from, to) to "ESPN" }.onFailure { error = it.message ?: "ESPN failed" }.getOrNull()
-            }
-            if (result == null && s.source != SourcePref.ESPN && s.fdToken.isNotBlank()) {
+            // ESPN first: it has every competition, the domestic cups included. football-data.org's free plan
+            // (top leagues and the Champions League only) stands in when ESPN doesn't answer.
+            var result: Pair<List<Match>, String>? =
+                runCatching { Espn.matches(from, to) to "ESPN" }.onFailure { error = it.message ?: "ESPN failed" }.getOrNull()
+            if (result == null && s.fdToken.isNotBlank()) {
                 result = runCatching { FootballData.matches(s.fdToken, from, to) to "football-data.org" }
                     .onFailure { e -> error = describe(e, "football-data.org") }.getOrNull()
-            } else if (result == null && s.source == SourcePref.FOOTBALL_DATA) {
-                error = "Add a football-data.org token in Settings"
             }
 
             // Team list for search and crests: weekly, always from ESPN (whatever the fixtures source), since
@@ -105,7 +103,12 @@ object Sync {
                 return msg
             }
             val (matches, source) = result
-            withContext(Dispatchers.Main) { Store.saveMatches(matches, source) }
+            val espnError = error
+            withContext(Dispatchers.Main) {
+                Store.saveMatches(matches, source)
+                // On the fallback, say why: football-data.org's free plan has no domestic cups.
+                if (source != "ESPN" && espnError != null) Store.recordSync(Store.sync.copy(error = "$espnError, so no cup matches"))
+            }
 
             val now = System.currentTimeMillis()
             // Club Elo: daily, only when the top-N rule is on.
