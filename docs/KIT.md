@@ -14,6 +14,8 @@ look and behave the same wherever these pieces appear, and a fix is written once
 
 Each app: `Kit.init` in `onCreate`, `Updates.onResume(ctx)` on every resume, `<receiver android:name="dev.savar.kit.UpdateReceiver" android:exported="false" />`
 in the manifest, `REQUEST_INSTALL_PACKAGES`, and the `androidx.compose.ui:ui-text-google-fonts` dependency.
+**Regista** (since 0.9.17) has no font choice, so it carries neither `Type.kt` nor `FontPages.kt`, nor the
+google-fonts dependency; its copies of the other files stay byte-identical.
 
 **Changing the kit:** edit it in one repo, copy the files to the other three unchanged, ship all four.
 `scripts/kit-check.sh` diffs this repo's kit against the others' `main` on GitHub.

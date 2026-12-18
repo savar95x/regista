@@ -8,6 +8,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.LocalDate
 
 /** Big-match rules, name matching and source parsing. Robolectric only for org.json. */
 @RunWith(RobolectricTestRunner::class)
@@ -289,5 +290,13 @@ class RulesTest {
         assertEquals("Manchester United", searchTeams(pool, "man u").first().name)
         assertEquals("Atlético Madrid", searchTeams(pool, "atletico").first().name)
         assertEquals("Tottenham Hotspur", searchTeams(pool, "spurs").first().name)
+    }
+
+    @Test fun monthsAndDays() {
+        val from = LocalDate.of(2026, 12, 11)
+        val to = LocalDate.of(2027, 1, 1)
+        assertEquals(listOf("202612", "202701"), Espn.months(from, to))
+        assertEquals((11..31).map { "202612$it" }, Espn.days("202612", from, to))
+        assertEquals(listOf("20270101"), Espn.days("202701", from, to))
     }
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.17] - 2026-12-18
+- **Domestic cups are back** (Copa del Rey, FA Cup, Carabao Cup, Coppa Italia, DFB-Pokal, Coupe de France, Supercopa): fixtures now always come from ESPN, which has every competition. The "Fixtures source" setting is gone: "football-data.org only" left the cups out, since football-data.org's free plan has none. football-data.org still stands in when ESPN doesn't answer, and the sync line then says so.
+- If ESPN turns down a whole month of a competition, Regista now asks for it day by day, so one broken kind of request doesn't lose that competition.
+- **New app icon**: a lowercase "r" passing a gold ball, chalk on night blue. Notifications use it too. If you had Regista on your home screen, you may need to add it again from the app drawer.
+- The App icon and Font choices are gone from Settings: Regista keeps one icon and Barlow.
+
 ## [0.9.16] - 2026-12-16
 - Tapping a player on the pitch now opens Google's line-ups for the match ("Real Madrid vs Osasuna lineups"), where one more tap on the player shows Google's card for them in that match.
 

@@ -8,7 +8,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-enum class SourcePref(val label: String) { AUTO("Automatic"), ESPN("ESPN only"), FOOTBALL_DATA("football-data.org only") }
 
 data class Settings(
     val leadDay: Boolean = true,
@@ -20,13 +19,12 @@ data class Settings(
     val eloTopN: Int = 20,
     val nationTopN: Int = 15,
     val lookAheadDays: Int = 14,
-    val source: SourcePref = SourcePref.AUTO,
     val fdToken: String = "",
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("leadDay", leadDay).put("leadHour", leadHour).put("leadFive", leadFive)
         .put("bigMatchesOn", bigMatchesOn).put("derbiesOn", derbiesOn).put("knockoutsOn", knockoutsOn)
-        .put("eloTopN", eloTopN).put("nationTopN", nationTopN).put("lookAheadDays", lookAheadDays).put("source", source.name).put("fdToken", fdToken)
+        .put("eloTopN", eloTopN).put("nationTopN", nationTopN).put("lookAheadDays", lookAheadDays).put("fdToken", fdToken)
 
     companion object {
         fun fromJson(o: JSONObject?): Settings {
@@ -42,7 +40,6 @@ data class Settings(
                 eloTopN = o.optInt("eloTopN", d.eloTopN),
                 nationTopN = o.optInt("nationTopN", d.nationTopN),
                 lookAheadDays = o.optInt("lookAheadDays", d.lookAheadDays).coerceIn(7, 56),
-                source = SourcePref.entries.firstOrNull { it.name == o.optString("source") } ?: d.source,
                 fdToken = o.optString("fdToken"),
             )
         }

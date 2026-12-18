@@ -144,29 +144,61 @@ object Espn {
         return out
     }
 
+    /** Days (yyyyMMdd) of [month] (yyyyMM) that fall in [fromDay]..[toDay]. */
+    internal fun days(month: String, fromDay: LocalDate, toDay: LocalDate): List<String> {
+        val first = LocalDate.of(month.take(4).toInt(), month.drop(4).toInt(), 1)
+        var d = maxOf(first, fromDay)
+        val last = minOf(first.plusMonths(1).minusDays(1), toDay)
+        val out = ArrayList<String>()
+        while (!d.isAfter(last)) { out += d.format(DAY); d = d.plusDays(1) }
+        return out
+    }
+
+    /** Why a request failed, in a few words for the sync line. */
+    private fun reason(e: Exception): String = when (e) {
+        is HttpStatusException -> "HTTP ${e.code}"
+        is java.net.SocketTimeoutException -> "timed out"
+        is java.net.UnknownHostException -> "no connection"
+        is org.json.JSONException -> "unreadable reply"
+        else -> e.javaClass.simpleName
+    }
+
+    /**
+     * Every competition in [Comps.all], one request per competition and month. A month that fails is asked again
+     * day by day (ESPN has always answered single days, which [TeamSheets] uses too), as long as a test day answers,
+     * so one kind of request breaking doesn't cost the cups. Throws when no big league answers at all.
+     */
     suspend fun matches(fromDay: LocalDate, toDay: LocalDate): List<Match> = withContext(Dispatchers.IO) {
         val gate = Semaphore(4)
         var coreOk = 0
-        val results = coroutineScope {
-            Comps.all.flatMap { c -> months(fromDay, toDay).map { c to it } }.map { (c, month) ->
-                async {
-                    gate.withPermit {
-                        try {
-                            val list = parseScoreboard(c.slug, Http.get("$BASE/${c.slug}/scoreboard?dates=$month&limit=500"))
-                            if (c.core) synchronized(this@Espn) { coreOk++ }
-                            list
-                        } catch (e: Exception) {
-                            emptyList()
-                        }
-                    }
+        var why: String? = null
+        suspend fun fetch(c: Comps.Comp, dates: String): List<Match>? = gate.withPermit {
+            try {
+                parseScoreboard(c.slug, Http.get("$BASE/${c.slug}/scoreboard?dates=$dates&limit=500"))
+                    .also { if (c.core) synchronized(this@Espn) { coreOk++ } }
+            } catch (e: Exception) {
+                synchronized(this@Espn) { if (why == null) why = reason(e) }
+                null
+            }
+        }
+        val asks = Comps.all.flatMap { c -> months(fromDay, toDay).map { c to it } }
+        val byMonth = coroutineScope { asks.map { (c, month) -> async { fetch(c, month) } }.awaitAll() }
+        val failed = asks.filterIndexed { i, _ -> byMonth[i] == null }
+        var byDay: List<List<Match>?> = emptyList()
+        if (failed.isNotEmpty()) {
+            val probe = Comps.all.first { it.core }
+            if (fetch(probe, LocalDate.now().format(DAY)) != null) {
+                byDay = coroutineScope {
+                    failed.flatMap { (c, month) -> days(month, fromDay, toDay).map { c to it } }
+                        .map { (c, day) -> async { fetch(c, day) } }.awaitAll()
                 }
-            }.awaitAll()
+            }
         }
         // If even the big leagues didn't answer, ESPN is down or has changed: let the caller fall back.
-        if (coreOk == 0) throw SourceException("ESPN didn't answer")
+        if (coreOk == 0) throw SourceException("ESPN didn't answer" + (why?.let { " ($it)" } ?: ""))
         val lo = fromDay.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
         val hi = toDay.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-        results.flatten().distinctBy { it.id }.filter { it.kickoff in lo until hi }
+        (byMonth + byDay).filterNotNull().flatten().distinctBy { it.id }.filter { it.kickoff in lo until hi }
     }
 
     /** Teams for search: club league rosters plus national-team lists. */
