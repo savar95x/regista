@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.9.21] - 2026-12-18
+- **Assists**: a finished match's line-ups now mark who set up the goals, with an "A" on the player's disc on the pitch (or next to their name on the bench), and the scorers list shows the assist under each goal. They come from ESPN's match summary; a match ESPN has no assists for just shows the scorers as before.
+
 ## [0.9.20] - 2026-12-18
 - **Regista's own colours**: a soft lime and olive scheme taken from the whistle icon, in light, dark and pure black. It's still Material You, but it no longer changes with your wallpaper.
 

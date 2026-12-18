@@ -20,6 +20,8 @@ data class Player(
     val pos: String = "",
     /** ESPN's short name ("V. van Dijk"), for the pitch. */
     val short: String = "",
+    /** Assists in this match (the roster's "goalAssists" stat), 0 if ESPN gives none. */
+    val assists: Int = 0,
 ) {
     /** The name under a player on the pitch: the surname, particles kept ("van Dijk"), or a one-word name. */
     val surname: String get() {
@@ -37,8 +39,11 @@ data class Player(
 /** One team's sheet. [color] and [alt] are the team's kit colours as ESPN gives them (hex, no #), or blank. */
 data class Lineup(val starters: List<Player>, val bench: List<Player>, val color: String = "", val alt: String = "")
 
-/** Both team sheets of a match. */
-data class Lineups(val home: Lineup, val away: Lineup)
+/** Who set up a goal, from ESPN's key events: [minute] and [scorer] as ESPN writes them, [by] the assisting player. */
+data class Assist(val minute: String, val scorer: String, val by: String)
+
+/** Both team sheets of a match, and who set up each goal when ESPN says (empty otherwise). */
+data class Lineups(val home: Lineup, val away: Lineup, val assists: List<Assist> = emptyList())
 
 /**
  * Team sheets from ESPN's match summary (`…/{competition}/summary?event={id}`), fetched when a match page opens
@@ -144,6 +149,9 @@ object TeamSheets {
                     place = p.optString("formationPlace").toIntOrNull()?.takeIf { it > 0 } ?: 99,
                     pos = pos,
                     short = a.optString("shortName"),
+                    assists = p.optJSONArray("stats").mapObjects { st ->
+                        st.takeIf { it.optString("name") == "goalAssists" }?.optDouble("value")?.takeIf { !it.isNaN() }?.toInt()
+                    }.firstOrNull() ?: 0,
                 )
             }
             val starters = players.filter { it.starter }
@@ -163,7 +171,26 @@ object TeamSheets {
         }
         val home = side(true) ?: return null
         val away = side(false) ?: return null
-        return Lineups(home, away)
+        return Lineups(home, away, assists(root))
+    }
+
+    private val ASSISTED = Regex("""Assisted by (.+?)(?:\s+(?:with|following|after)\b|\.(?=\s|$)|$)""")
+
+    /**
+     * Who set up each goal, from the summary's "keyEvents": a goal's commentary line ends "Assisted by Bukayo Saka
+     * with a cross." when someone did. Only that wording counts, so a goal without it has no assist rather than a
+     * guessed one; own goals and shoot-out kicks are left out. Public for the unit tests.
+     */
+    fun assists(root: JSONObject): List<Assist> = root.optJSONArray("keyEvents").mapObjects { e ->
+        val type = e.optJSONObject("type")
+        val kind = "${type?.optString("text").orEmpty()} ${type?.optString("type").orEmpty()}".lowercase()
+        val goal = e.optBoolean("scoringPlay") || "goal" in kind
+        if (!goal || "own" in kind || "miss" in kind || "saved" in kind || e.optBoolean("shootout")) return@mapObjects null
+        val by = ASSISTED.find(e.optString("text"))?.groupValues?.get(1)?.trim()?.trimEnd('.')?.takeIf { it.isNotBlank() } ?: return@mapObjects null
+        val scorer = e.optJSONArray("participants").mapObjects { it.optJSONObject("athlete")?.optString("displayName")?.takeIf(String::isNotBlank) }
+            .firstOrNull() ?: return@mapObjects null
+        if (sameName(by, scorer)) return@mapObjects null
+        Assist(e.optJSONObject("clock")?.optString("displayValue").orEmpty(), scorer, by)
     }
 
     /**

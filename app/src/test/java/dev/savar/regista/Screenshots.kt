@@ -88,7 +88,10 @@ class Screenshots {
         Store.attach(ctx)
         TeamSheets.offline = true
         TeamSheets.state.clear()
-        TeamSheets.state["7"] = TeamSheets.State.Ready(Lineups(sheet(real), sheet(atletico)))
+        TeamSheets.state["7"] = TeamSheets.State.Ready(Lineups(sheet(real), sheet(atletico), assists = listOf(
+            Assist("23'", "Kylian Mbappé", "Jude Bellingham"),
+            Assist("51'", "Julián Álvarez", "Antoine Griezmann"),
+        )))
         TeamSheets.state["3"] = TeamSheets.State.None
     }
 
