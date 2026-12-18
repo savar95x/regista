@@ -76,8 +76,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-fun FollowingScreen(onSearch: () -> Unit, onBigSettings: () -> Unit, onLeagues: () -> Unit, onLeague: (String) -> Unit, onSettings: () -> Unit) {
+fun FollowingScreen(onSearch: () -> Unit, onBigSettings: () -> Unit, onLeagues: () -> Unit, onLeague: (String) -> Unit, onSettings: () -> Unit, onOpenMatch: (String) -> Unit) {
     val ctx = LocalContext.current
+    // What each follow will remind you about next (the same list as Up next, so "big games only" shows big games).
+    val upNext = remember(Store.matches, Store.follows, Store.leagues, Store.bigTeams, Store.settings, Store.eloRanks, Store.nationRanks) {
+        Store.upNext().filter { it.first.kickoff > System.currentTimeMillis() - 150 * 60_000L }
+    }
     Page("Following", actions = { MoreMenu(onSettings) }) { pad ->
     Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
@@ -95,7 +99,10 @@ fun FollowingScreen(onSearch: () -> Unit, onBigSettings: () -> Unit, onLeagues: 
                         )
                     }
                     Store.follows.sortedBy { it.team.name }.forEach { f ->
-                        item { FollowRow(f) }
+                        item {
+                            val next = upNext.firstOrNull { (m, _) -> sameTeam(m.home, f.team) || sameTeam(m.away, f.team) }?.first
+                            FollowRow(f, next) { onOpenMatch(it.id) }
+                        }
                     }
                 }
                 if (Store.follows.isEmpty()) {
@@ -150,12 +157,16 @@ private fun bigSummary(): String {
     return parts.joinToString(", ")
 }
 
+private fun sameTeam(a: Team, b: Team) = (a.id.isNotEmpty() && a.id == b.id) || a.key == b.key
+
+/** A followed team: its mode, its next match (tap to open it) and a menu to change mode or unfollow. */
 @Composable
-private fun FollowRow(f: Follow) {
+private fun FollowRow(f: Follow, next: Match?, onOpen: (Match) -> Unit) {
     val ctx = LocalContext.current
+    val undo = LocalUndo.current
     var menu by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().clickable { menu = true }.padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+        Modifier.fillMaxWidth().clickable { if (next != null) onOpen(next) else menu = true }.padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Crest(f.team, 40.dp)
@@ -167,6 +178,17 @@ private fun FollowRow(f: Follow) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (next != null) {
+                val opponent = if (sameTeam(next.home, f.team)) next.away else next.home
+                val day = Fmt.dayWord(ctx, next.kickoff).replaceFirstChar { it.uppercase() }
+                Text(
+                    (if (next.timeTbd) day else "$day, ${Fmt.time(ctx, next.kickoff)}") + " vs ${opponent.short}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         Box {
             IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, "Options") }
@@ -184,7 +206,11 @@ private fun FollowRow(f: Follow) {
                 HorizontalDivider()
                 DropdownMenuItem(
                     text = { Text("Unfollow") },
-                    onClick = { Store.unfollow(ctx, f.team); menu = false },
+                    onClick = {
+                        menu = false
+                        Store.unfollow(ctx, f.team)
+                        undo("Unfollowed ${f.team.short}") { Store.follow(ctx, f.team, f.mode) }
+                    },
                 )
             }
         }

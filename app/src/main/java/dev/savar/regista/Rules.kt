@@ -14,7 +14,7 @@ sealed interface Reason {
     }
 
     data class BigGame(val team: Team) : Reason {
-        override val label get() = "${team.short} · big game"
+        override val label get() = "Big game for ${team.short}"
     }
 
     data class Derby(val name: String) : Reason {
