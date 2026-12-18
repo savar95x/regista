@@ -115,13 +115,14 @@ fun FollowingScreen(onSearch: () -> Unit, onBigSettings: () -> Unit, onLeagues: 
                             RowIcon(Icons.Rounded.Add, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
                         },
                         headlineContent = { Text("Follow a league", color = MaterialTheme.colorScheme.primary) },
-                        supportingContent = { Text("Every match, or pick its teams") },
+                        supportingContent = { Text("Leagues and cups: every match, or pick a league's teams") },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     )
                 }
                 Comps.clubLeagues.filter { it in Store.leagues }.forEach { slug ->
                     item { LeagueRow(slug) { onLeague(slug) } }
                 }
+                Comps.cups.filter { it in Store.leagues }.forEach { slug -> item { LeagueRow(slug, onOpen = null) } }
             }
             Group("Big matches") {
                 item {

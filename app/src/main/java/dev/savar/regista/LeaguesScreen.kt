@@ -41,7 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-/** Leagues you can follow: the club leagues whose team lists Regista has (see [Comps.clubLeagues]). */
+/** Leagues you can follow: the club leagues whose team lists Regista has (see [Comps.clubLeagues]), and the cups. */
 private val domestic = Comps.clubLeagues.filterNot { it.startsWith("uefa.") }
 private val european = Comps.clubLeagues.filter { it.startsWith("uefa.") }
 
@@ -51,7 +51,7 @@ fun LeaguesPage(onBack: () -> Unit, onOpen: (String) -> Unit) {
     Page("Leagues", onBack = onBack) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
             Text(
-                "Follow a whole league for every one of its matches, or open it to pick teams.",
+                "Follow a whole league or cup for every one of its matches, or open a league to pick teams.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
@@ -59,19 +59,24 @@ fun LeaguesPage(onBack: () -> Unit, onOpen: (String) -> Unit) {
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 Group("Leagues") { domestic.forEach { slug -> item { LeagueRow(slug) { onOpen(slug) } } } }
                 Group("Europe") { european.forEach { slug -> item { LeagueRow(slug) { onOpen(slug) } } } }
+                Group("Cups") { Comps.cups.forEach { slug -> item { LeagueRow(slug, onOpen = null) } } }
             }
         }
     }
 }
 
-/** A league: tap to open it, the trailing button follows or unfollows the whole league. */
+/**
+ * A league: tap to open it, the trailing button follows or unfollows the whole league. A cup has no page of its own
+ * ([onOpen] null), so tapping the row follows or unfollows it.
+ */
 @Composable
-internal fun LeagueRow(slug: String, onOpen: () -> Unit) {
+internal fun LeagueRow(slug: String, onOpen: (() -> Unit)?) {
     val ctx = LocalContext.current
     val following = slug in Store.leagues
     val picked = Store.teamsIn(slug).count { Store.isFollowing(it) }
+    val toggle = { if (following) Store.unfollowLeague(ctx, slug) else Store.followLeague(ctx, slug) }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(onClick = onOpen)
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(onClick = onOpen ?: toggle)
             .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -89,9 +94,9 @@ internal fun LeagueRow(slug: String, onOpen: () -> Unit) {
             }
         }
         if (following) {
-            FilledTonalIconButton(onClick = { Store.unfollowLeague(ctx, slug) }) { Icon(Icons.Rounded.Check, "Unfollow ${Comps.name(slug)}") }
+            FilledTonalIconButton(onClick = toggle) { Icon(Icons.Rounded.Check, "Unfollow ${Comps.name(slug)}") }
         } else {
-            IconButton(onClick = { Store.followLeague(ctx, slug) }) { Icon(Icons.Rounded.Add, "Follow ${Comps.name(slug)}") }
+            IconButton(onClick = toggle) { Icon(Icons.Rounded.Add, "Follow ${Comps.name(slug)}") }
         }
     }
 }

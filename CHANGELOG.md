@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.9.18] - 2026-12-18
+- **Follow a cup**: Following → Follow a league now has a Cups section (Copa del Rey, FA Cup, Carabao Cup, Coppa Italia, DFB-Pokal, Coupe de France, Supercopa, UEFA Super Cup). Follow one for a reminder before every one of its matches. Followed cups show under Leagues on the Following tab.
+
 ## [0.9.17] - 2026-12-18
 - **Domestic cups are back** (Copa del Rey, FA Cup, Carabao Cup, Coppa Italia, DFB-Pokal, Coupe de France, Supercopa): fixtures now always come from ESPN, which has every competition. The "Fixtures source" setting is gone: "football-data.org only" left the cups out, since football-data.org's free plan has none. football-data.org still stands in when ESPN doesn't answer, and the sync line then says so.
 - If ESPN turns down a whole month of a competition, Regista now asks for it day by day, so one broken kind of request doesn't lose that competition.
