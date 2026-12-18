@@ -1,0 +1,25 @@
+name: diag-cups
+on:
+  push:
+    branches: [diag-cups]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe ESPN scoreboards
+        run: |
+          UA="Regista/1.0 (Android; personal match reminders)"
+          for slug in esp.1 eng.1 esp.copa_del_rey eng.fa eng.league_cup ita.coppa_italia ger.dfb_pokal fra.coupe_de_france esp.super_cup all; do
+            for d in 202612 20261217 20261218 20261201-20261231; do
+              url="https://site.api.espn.com/apis/site/v2/sports/soccer/$slug/scoreboard?dates=$d&limit=500"
+              code=$(curl -s -A "$UA" -o out.json -w '%{http_code}' "$url")
+              n=$(jq '.events|length' out.json 2>/dev/null || echo "?")
+              madrid=$(jq -r '[.events[]?|select(.name|test("Madrid"))|.date+" "+.name]|join(" | ")' out.json 2>/dev/null)
+              echo "$slug $d -> HTTP $code, events $n, Madrid: $madrid"
+            done
+          done
+          echo "--- same month request with a browser UA and without limit"
+          curl -s -o out.json -w '%{http_code}\n' "https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/scoreboard?dates=202612"
+          jq '.events|length' out.json || head -c 300 out.json
+          echo "--- body of a failing month request, if any"
+          curl -s -A "$UA" "https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/scoreboard?dates=202612&limit=500" | head -c 400
