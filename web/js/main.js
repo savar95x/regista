@@ -2,14 +2,14 @@
 // Android app's family (Barlow, the whistle's lime and olive) but laid out as a website: a sidebar on wide screens,
 // a top bar and tabs on phones, fixture rows that use the width. Plain DOM, re-rendered on every change, no motion.
 
-import * as Store from './store.js?v=4';
-import * as Drive from './drive.js?v=4';
-import * as Src from './sources.js?v=4';
-import * as Comps from './comps.js?v=4';
-import * as Sheets from './lineups.js?v=4';
-import * as Tables from './tables.js?v=4';
-import { key } from './rules.js?v=4';
-import { canonical, norm } from './names.js?v=4';
+import * as Store from './store.js?v=5';
+import * as Drive from './drive.js?v=5';
+import * as Src from './sources.js?v=5';
+import * as Comps from './comps.js?v=5';
+import * as Sheets from './lineups.js?v=5';
+import * as Tables from './tables.js?v=5';
+import { key } from './rules.js?v=5';
+import { canonical, norm } from './names.js?v=5';
 
 const { s } = Store;
 const $app = document.getElementById('app');
@@ -206,7 +206,7 @@ function render() {
   const r = route();
   const tab = tabOf(r);
   const main = h('main', { id: 'main' });
-  const brand = () => h('a', { class: 'brand', href: '#/up-next' }, h('img', { src: 'icon-512.png?v=4', alt: '' }), h('span', {}, 'Regista'));
+  const brand = () => h('a', { class: 'brand', href: '#/up-next' }, h('img', { src: 'icon-512.png?v=5', alt: '' }), h('span', {}, 'Regista'));
   $app.replaceChildren(
     h('aside', { class: 'side' },
       brand(),

@@ -2,9 +2,9 @@
 // and kept in memory. ESPN lists them once they're announced (about an hour before kick-off) and keeps them after the
 // match. A football-data.org match ("fd:" id) is looked up on ESPN's day scoreboards first, for its ESPN id.
 
-import { norm } from './names.js?v=4';
-import { parseScoreboard } from './sources.js?v=4';
-import { key } from './rules.js?v=4';
+import { norm } from './names.js?v=5';
+import { parseScoreboard } from './sources.js?v=5';
+import { key } from './rules.js?v=5';
 
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
 const ESPN_PROXY = './x/espn/apis/site/v2/sports/soccer';
@@ -72,7 +72,7 @@ export function pick(m, list) {
 /** ESPN position codes ("G", "CD-L", "LB", "DM", "AM-R", "F", "CF-L", "LW") → GK / DF / MF / FW. */
 export function line(code) {
   const c = String(code || '').toUpperCase().split('-')[0];
-  if (!c) return '';
+  if (!c || c === 'SUB') return ''; // ESPN lists the bench as "SUB": no line to show
   if (c === 'G' || c === 'GK') return 'GK';
   if (['F', 'CF', 'ST', 'S', 'SS', 'LF', 'RF', 'W', 'LW', 'RW', 'FW'].includes(c)) return 'FW';
   if (c.endsWith('B') || c.startsWith('CD') || c === 'D' || c === 'DF' || c === 'SW') return 'DF';
@@ -174,7 +174,9 @@ export function parse(root) {
   };
   const home = sideOf(true), away = sideOf(false);
   if (!home || !away) return null;
-  return { home, away, assists: assists(root) };
+  // Only assists by someone on either team sheet: a commentary line can end in other words ("… confirmed").
+  const all = [...home.starters, ...home.bench, ...away.starters, ...away.bench];
+  return { home, away, assists: assists(root).filter((a) => all.some((p) => sameName(a.by, p.name))) };
 }
 
 /** The assist for goal [e]: same scorer at the same minute, or the scorer's only assisted goal if it's their only goal. */

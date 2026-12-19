@@ -1,8 +1,8 @@
 // Fixtures and ratings (Sources.kt). ESPN's scoreboard answers browsers directly; everything without CORS goes
 // through same-origin rewrites on apps.savar.is-a.dev (react-apps/vercel.json): ./x/espn, ./x/clubelo, ./x/elonat, ./x/fd.
 
-import * as Comps from './comps.js?v=4';
-import { canonical, same } from './names.js?v=4';
+import * as Comps from './comps.js?v=5';
+import { canonical, same } from './names.js?v=5';
 
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
 const ESPN_PROXY = './x/espn/apis/site/v2/sports/soccer';

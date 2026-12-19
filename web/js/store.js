@@ -2,10 +2,10 @@
 // What you choose (follows, big teams, mutes, reminder settings) is small and syncs through Google Drive (drive.js);
 // fixtures, the team list and Elo ranks are caches, refetched as needed and never synced.
 
-import * as Rules from './rules.js?v=4';
-import * as Src from './sources.js?v=4';
-import * as Tables from './tables.js?v=4';
-import { key } from './rules.js?v=4';
+import * as Rules from './rules.js?v=5';
+import * as Src from './sources.js?v=5';
+import * as Tables from './tables.js?v=5';
+import { key } from './rules.js?v=5';
 
 const P = 'regista.';
 const read = (k, d) => { try { const v = localStorage.getItem(P + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
@@ -280,7 +280,40 @@ export function usage() {
 // ---------- fetching ----------
 
 const H = 3600000, D = 24 * H;
+/** Bumped when the stored fixtures gain something (2: scores, scorers and a week of results), to fetch again once. */
+const DATA_V = 2;
 let running = null;
+
+/** Team lists (weekly), Elo (daily), national ranks (weekly) and league tables (every 3 h): whichever are due. */
+let extrasRunning = null;
+function extras() {
+  if (extrasRunning) return [extrasRunning];
+  const st = s.settings;
+  const jobs = [];
+  if (!s.catalog.length || Date.now() - s.catalogAt > 7 * D || !Object.keys(s.leagueTeams).length) {
+    jobs.push(Src.espnTeams().then((bySlug) => {
+      const seen = new Set();
+      const teams = Object.values(bySlug).flat().filter((t) => !seen.has(t.id) && seen.add(t.id));
+      if (teams.length > 50) {
+        s.catalog = teams; s.catalogAt = Date.now(); write('catalog', teams); write('catalogAt', s.catalogAt);
+        s.leagueTeams = { ...s.leagueTeams, ...bySlug }; write('leagueTeams', s.leagueTeams);
+      }
+    }).catch(() => {}));
+  }
+  if (st.eloTopN > 0 && (!Object.keys(s.elo).length || Date.now() - s.eloAt > D)) {
+    jobs.push(Src.clubElo().then((r) => { s.elo = r; s.eloAt = Date.now(); write('elo', r); write('eloAt', s.eloAt); cfgCache = null; }).catch(() => {}));
+  }
+  // League tables: every few hours (they move after each matchday). Last season's comes once a season.
+  if ((st.tableOn || st.inFormOn) && (!Object.keys(s.tables).length || Date.now() - s.tablesAt > 3 * H)) {
+    jobs.push(Tables.fetchAll(s.tables).then((t) => { if (Object.keys(t).length) { s.tables = t; s.tablesAt = Date.now(); write('tables', t); write('tablesAt', s.tablesAt); cfgCache = null; } }).catch(() => {}));
+  }
+  if (st.nationTopN > 0 && Date.now() - s.nationAt > 7 * D) {
+    jobs.push(Src.nationElo().then((r) => { s.nations = r; s.nationAt = Date.now(); write('nations', r); write('nationAt', s.nationAt); cfgCache = null; }).catch(() => {}));
+  }
+  if (!jobs.length) return [];
+  extrasRunning = Promise.all(jobs).finally(() => { extrasRunning = null; cfgCache = null; emit('extras'); });
+  return [extrasRunning];
+}
 
 /** True when a match you'd be reminded about should have finished since the last sync (kick-off + 2 h). */
 function scoreDue(now) {
@@ -292,7 +325,8 @@ function scoreDue(now) {
 
 export function syncIfStale() {
   const now = Date.now();
-  if (now - s.sync.at > H || !s.matches.length || scoreDue(now)) return refresh();
+  if (now - s.sync.at > H || !s.matches.length || s.sync.v !== DATA_V || scoreDue(now)) return refresh();
+  extras();
   return Promise.resolve(null);
 }
 
@@ -310,27 +344,7 @@ export function refresh() {
     const to = new Date(now.getTime() + st.lookAheadDays * D);
     let error = null, result = null;
     try {
-      const jobs = [];
-      if (!s.catalog.length || Date.now() - s.catalogAt > 7 * D || !Object.keys(s.leagueTeams).length) {
-        jobs.push(Src.espnTeams().then((bySlug) => {
-          const seen = new Set();
-          const teams = Object.values(bySlug).flat().filter((t) => !seen.has(t.id) && seen.add(t.id));
-          if (teams.length > 50) {
-            s.catalog = teams; s.catalogAt = Date.now(); write('catalog', teams); write('catalogAt', s.catalogAt);
-            s.leagueTeams = { ...s.leagueTeams, ...bySlug }; write('leagueTeams', s.leagueTeams);
-          }
-        }).catch(() => {}));
-      }
-      if (st.eloTopN > 0 && (!Object.keys(s.elo).length || Date.now() - s.eloAt > D)) {
-        jobs.push(Src.clubElo().then((r) => { s.elo = r; s.eloAt = Date.now(); write('elo', r); write('eloAt', s.eloAt); cfgCache = null; }).catch(() => {}));
-      }
-      // League tables: every few hours (they move after each matchday). Last season's comes once a season.
-      if ((st.tableOn || st.inFormOn) && (!Object.keys(s.tables).length || Date.now() - s.tablesAt > 3 * H)) {
-        jobs.push(Tables.fetchAll(s.tables).then((t) => { if (Object.keys(t).length) { s.tables = t; s.tablesAt = Date.now(); write('tables', t); write('tablesAt', s.tablesAt); cfgCache = null; } }).catch(() => {}));
-      }
-      if (st.nationTopN > 0 && Date.now() - s.nationAt > 7 * D) {
-        jobs.push(Src.nationElo().then((r) => { s.nations = r; s.nationAt = Date.now(); write('nations', r); write('nationAt', s.nationAt); cfgCache = null; }).catch(() => {}));
-      }
+      const jobs = extras();
       try { result = [await Src.espnMatches(from, to, (p) => { s.progress = p; emit('progress'); }), 'ESPN']; } catch (e) { error = e.message || 'ESPN failed'; }
       if (!result && st.fdToken.trim()) {
         try { result = [await Src.fdMatches(st.fdToken, from, to), 'football-data.org']; } catch (e) {
@@ -341,7 +355,7 @@ export function refresh() {
         const [list, source] = result;
         s.matches = list.sort(Rules.byOrder);
         write('matches', s.matches);
-        s.sync = { at: Date.now(), source, error: null, count: list.length, fallback: source !== 'ESPN' ? error : null };
+        s.sync = { at: Date.now(), source, error: null, count: list.length, fallback: source !== 'ESPN' ? error : null, v: DATA_V };
       } else {
         s.sync = { ...s.sync, error: error || "Couldn't update fixtures" };
       }
