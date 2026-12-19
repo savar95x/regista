@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.9.23] - 2026-12-19
+- The league tables now load as soon as you open the app, without waiting for the next fixtures update, so six-pointers, the top 4 and in-form clubs (Juventus v Roma) show straight after updating.
+- Bench players no longer show "DF" next to their name: ESPN lists the whole bench as substitutes, with no position.
+- An assist only shows when it's by a player on either team sheet, so the goal list can't read "Assist: confirmed".
+
 ## [0.9.22] - 2026-12-19
 - **Top of the table**: Regista now reads the Premier League, LaLiga, Serie A, Bundesliga and Ligue 1 tables. A club in the top 4 counts as big while it's there, so Juventus v Roma (4th) is a Big match. Two clubs in the race for the top 4 (in it, or within 3 points of 4th) who are within 3 points of each other get a "Six-pointer" reminder, like "Six-pointer · 4th v 5th". It goes by points, not places, so it adjusts as the table spreads out.
 - **In-form clubs**: a club at least 5 places above where it finished last season, and in the top 8 now (Lazio 1st after 9th, a promoted club in 6th), gets a reminder when it plays a big club, another in-form club or a club in the top-4 race, in any competition ("Lazio in form · 1st").

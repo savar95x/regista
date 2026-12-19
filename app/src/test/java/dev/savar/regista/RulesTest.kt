@@ -439,4 +439,10 @@ class RulesTest {
         val back = LeagueTable.fromJson(serieA.toJson())
         assertEquals(serieA, back)
     }
+
+    @Test fun benchHasNoLine() {
+        assertEquals("", TeamSheets.line("SUB"))
+        assertEquals("DF", TeamSheets.line("LB"))
+        assertEquals("DF", TeamSheets.line("CD-L"))
+    }
 }
