@@ -4,12 +4,10 @@
 
 <p align="center">Football match reminders, and nothing else.<br/>No feed, no live scores: a nudge before the matches you care about.</p>
 
-<p align="center"><a href="../../releases/latest"><b>Download the latest APK</b></a></p>
+<p align="center"><a href="../../releases/latest"><b>Download the latest APK</b></a> · <a href="https://savar.is-a.dev/work/regista/">About</a> · <a href="https://savar.is-a.dev/work/regista/privacy/">Privacy</a></p>
 
 <p align="center">
-  <img src="docs/screenshots/up-next.webp" width="270" alt="Up next: upcoming matches grouped by day, each with why you are reminded" />
-  &nbsp;&nbsp;
-  <img src="docs/screenshots/following.webp" width="270" alt="Following: teams on Every match or Big games only, and Big matches" />
+  <img src="docs/screenshots/banner.webp" width="100%" alt="Regista: Up next in the middle, with Following, Results and a match page" />
 </p>
 
 Regista tells you a day, an hour and 5 minutes before kick-off, then gets out of the way. It covers the teams you
@@ -42,6 +40,21 @@ follow and the big games you'd hate to miss, even between teams you don't follow
 Fixtures come from ESPN's public API (no key): the big five leagues, Champions/Europa/Conference League, cups,
 friendlies and qualifiers. If ESPN stops answering, Regista falls back to
 [football-data.org](https://www.football-data.org) once you add a free token in Settings.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/up-next.webp" width="250" alt="Up next" /><br/><sub>Up next: every reminder, by day, with why it's there</sub></td>
+    <td align="center"><img src="docs/screenshots/results.webp" width="250" alt="Results" /><br/><sub>Results: final scores from the last week</sub></td>
+    <td align="center"><img src="docs/screenshots/match.webp" width="250" alt="Match page" /><br/><sub>A match: scorers, assists and line-ups after full time</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/following.webp" width="250" alt="Following: teams" /><br/><sub>Following: clubs and countries</sub></td>
+    <td align="center"><img src="docs/screenshots/leagues.webp" width="250" alt="Following: leagues and cups" /><br/><sub>Leagues and cups you follow</sub></td>
+    <td align="center"><img src="docs/screenshots/big-matches.webp" width="250" alt="Following: big matches" /><br/><sub>Big matches, and what counts as big</sub></td>
+  </tr>
+</table>
 
 ## On the web
 
