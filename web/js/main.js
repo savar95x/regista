@@ -2,14 +2,14 @@
 // Android app's family (Barlow, the whistle's lime and olive) but laid out as a website: a sidebar on wide screens,
 // a top bar and tabs on phones, fixture rows that use the width. Plain DOM, re-rendered on every change, no motion.
 
-import * as Store from './store.js?v=5';
-import * as Drive from './drive.js?v=5';
-import * as Src from './sources.js?v=5';
-import * as Comps from './comps.js?v=5';
-import * as Sheets from './lineups.js?v=5';
-import * as Tables from './tables.js?v=5';
-import { key } from './rules.js?v=5';
-import { canonical, norm } from './names.js?v=5';
+import * as Store from './store.js?v=6';
+import * as Drive from './drive.js?v=6';
+import * as Src from './sources.js?v=6';
+import * as Comps from './comps.js?v=6';
+import * as Sheets from './lineups.js?v=6';
+import * as Tables from './tables.js?v=6';
+import { key } from './rules.js?v=6';
+import { canonical, norm } from './names.js?v=6';
 
 const { s } = Store;
 const $app = document.getElementById('app');
@@ -67,6 +67,14 @@ const P = {
   down: 'M11 16.175V5q0-.425.288-.712T12 4t.713.288T13 5v11.175l4.9-4.875q.3-.3.7-.3t.7.3t.3.713t-.3.712l-6.6 6.6q-.15.15-.325.213T12 19.6t-.375-.062t-.325-.213l-6.6-6.6q-.3-.3-.3-.712t.3-.713t.713-.3t.712.3z',
   leaderboard: 'M7.5 21H2V9h5.5zm7.25-18h-5.5v18h5.5zM22 11h-5.5v10H22z',
   trending: 'M16 6l2.29 2.29l-4.88 4.88l-4-4L2 16.59L3.41 18l6-6l4 4l6.3-6.29L22 12V6z',
+  flame: 'M12 22q-3.35 0-5.675-2.325T4 14q0-2.85 1.7-5.475T10.375 4.1q.55-.3 1.088.013T12 5.05v.75q0 .85.588 1.438t1.437.587q.425 0 .813-.187t.687-.538q.2-.25.513-.312t.587.137Q18.2 8 19.1 9.9T20 14q0 3.35-2.325 5.675T12 22m0-2q.85 0 1.425-.575T14 18q0-.475-.187-.9t-.538-.775L12 15.1l-1.275 1.225q-.35.35-.537.775T10 18q0 .85.575 1.425T12 20',
+  tree: 'M15 21v-3h-4V8H9v3H2V3h7v3h6V3h7v8h-7V8h-2v8h2v-3h7v8z',
+  shield: 'M12 22q-3.475-.875-5.737-3.988T4 11.1V5l8-3l8 3v6.1q0 3.8-2.262 6.913T12 22',
+  globe: 'M12 22q-2.075 0-3.9-.788t-3.175-2.137T2.788 15.9T2 12t.788-3.9t2.137-3.175T8.1 2.788T12 2t3.9.788t3.175 2.137T21.213 8.1T22 12t-.788 3.9t-2.137 3.175t-3.175 2.138T12 22m-1-2.05V18q-.825 0-1.412-.587T9 16v-1l-4.8-4.8q-.075.45-.137.9T4 12q0 3.025 1.988 5.3T11 19.95m6.9-2.55q1.025-1.125 1.563-2.512T20 12q0-2.45-1.362-4.475T15 4.6V5q0 .825-.587 1.413T13 7h-2v2q0 .425-.288.713T10 10H8v2h6q.425 0 .713.288T15 13v3h1q.65 0 1.175.388T17.9 17.4',
+  contrast: 'M12 22q-2.075 0-3.9-.788t-3.175-2.137T2.788 15.9T2 12t.788-3.9t2.137-3.175T8.1 2.788T12 2t3.9.788t3.175 2.137T21.213 8.1T22 12t-.788 3.9t-2.137 3.175t-3.175 2.138T12 22m1-2.075q2.975-.375 4.988-2.613T20 12t-2.013-5.312T13 4.075z',
+  logout: 'M5 21q-.825 0-1.412-.587T3 19V5q0-.825.588-1.412T5 3h6q.425 0 .713.288T12 4t-.288.713T11 5H5v14h6q.425 0 .713.288T12 20t-.288.713T11 21zm12.175-8H10q-.425 0-.712-.288T9 12t.288-.712T10 11h7.175L15.3 9.125q-.275-.275-.275-.675t.275-.7t.7-.313t.725.288L20.3 11.3q.3.3.3.7t-.3.7l-3.575 3.575q-.3.3-.712.288t-.713-.313q-.275-.3-.262-.712t.287-.688z',
+  trash: 'M7 21q-.825 0-1.412-.587T5 19V6q-.425 0-.712-.288T4 5t.288-.712T5 4h4q0-.425.288-.712T10 3h4q.425 0 .713.288T15 4h4q.425 0 .713.288T20 5t-.288.713T19 6v13q0 .825-.587 1.413T17 21zm3-4q.425 0 .713-.288T11 16V9q0-.425-.288-.712T10 8t-.712.288T9 9v7q0 .425.288.713T10 17m4 0q.425 0 .713-.288T15 16V9q0-.425-.288-.712T14 8t-.712.288T13 9v7q0 .425.288.713T14 17',
+  tab: 'M4 21q-.825 0-1.412-.587T2 19V5q0-.825.588-1.412T4 3h16q.825 0 1.413.588T22 5v14q0 .825-.587 1.413T20 21zm0-2h16V9H4z',
   ball: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10s10-4.48 10-10S17.52 2 12 2m1 3.3l1.35-.95a8.01 8.01 0 0 1 4.38 3.34l-.39 1.34l-1.35.46L13 6.7zm-3.35-.95L11 5.3v1.4L7.01 9.49l-1.35-.46l-.39-1.34a8.1 8.1 0 0 1 4.38-3.34M7.08 17.11l-1.14.1A7.94 7.94 0 0 1 4 12c0-.12.01-.23.02-.35l1-.73l1.38.48l1.46 4.34zm7.42 2.48c-.79.26-1.63.41-2.5.41s-1.71-.15-2.5-.41l-.69-1.49l.64-1.1h5.11l.64 1.11zM14.27 15H9.73l-1.35-4.02L12 8.44l3.63 2.54zm3.79 2.21l-1.14-.1l-.79-1.37l1.46-4.34l1.39-.47l1 .73c.01.11.02.22.02.34c0 1.99-.73 3.81-1.94 5.21',
 };
 const icon = (name, cls) => h('svg', { viewBox: '0 0 24 24', fill: 'currentColor', class: cls, 'aria-hidden': 'true' }, h('path', { d: P[name] }));
@@ -206,7 +214,7 @@ function render() {
   const r = route();
   const tab = tabOf(r);
   const main = h('main', { id: 'main' });
-  const brand = () => h('a', { class: 'brand', href: '#/up-next' }, h('img', { src: 'icon-512.png?v=5', alt: '' }), h('span', {}, 'Regista'));
+  const brand = () => h('a', { class: 'brand', href: '#/up-next' }, h('img', { src: 'icon-512.png?v=6', alt: '' }), h('span', {}, 'Regista'));
   $app.replaceChildren(
     h('aside', { class: 'side' },
       brand(),
@@ -716,13 +724,13 @@ function following(main) {
   right.append(heading('Big matches'));
   right.append(group(
     switchRow({ ic: 'trophy', title: 'Big matches', desc: "The biggest games, whoever's playing" }, st.bigMatchesOn, (v) => Store.updateSettings({ bigMatchesOn: v })),
-    switchRow({ title: 'Derbies and rivalries', desc: 'El Clásico, the North London derby, Spain v Portugal…' }, st.derbiesOn, (v) => Store.updateSettings({ derbiesOn: v })),
-    switchRow({ title: 'Late knockout rounds', desc: 'Champions League quarter-finals on, cup finals' }, st.knockoutsOn, (v) => Store.updateSettings({ knockoutsOn: v })),
+    switchRow({ ic: 'flame', title: 'Derbies and rivalries', desc: 'El Clásico, the North London derby, Spain v Portugal…' }, st.derbiesOn, (v) => Store.updateSettings({ derbiesOn: v })),
+    switchRow({ ic: 'tree', title: 'Late knockout rounds', desc: 'Champions League quarter-finals on, cup finals' }, st.knockoutsOn, (v) => Store.updateSettings({ knockoutsOn: v })),
     switchRow({ ic: 'leaderboard', title: 'Top of the table', desc: 'Six-pointers in the race for the top 4, and the top 4 count as big' }, st.tableOn, (v) => { Store.updateSettings({ tableOn: v }); if (v && !Object.keys(s.tables).length) refresh(); }),
     switchRow({ ic: 'trending', title: 'In-form clubs', desc: "Clubs far above last season's finish, against big or top-4 clubs" }, st.inFormOn, (v) => { Store.updateSettings({ inFormOn: v }); if (v && !Object.keys(s.tables).length) refresh(); }),
-    row({ title: 'Top clubs by Elo', desc: Object.keys(s.elo).length ? `Club Elo, updated ${ago(s.eloAt)}` : 'Club Elo, updated daily',
+    row({ ic: 'shield', title: 'Top clubs by Elo', desc: Object.keys(s.elo).length ? `Club Elo, updated ${ago(s.eloAt)}` : 'Club Elo, updated daily',
       end: select(st.eloTopN, [[0, 'Off'], [10, 'Top 10'], [20, 'Top 20'], [30, 'Top 30'], [50, 'Top 50']], (v) => { Store.updateSettings({ eloTopN: Number(v) }); if (Number(v) && !Object.keys(s.elo).length) refresh(); }, 'Top clubs by Elo') }),
-    row({ title: 'Top national teams', desc: 'World Football Elo, updated weekly',
+    row({ ic: 'globe', title: 'Top national teams', desc: 'World Football Elo, updated weekly',
       end: select(st.nationTopN, [[0, 'Off'], [10, 'Top 10'], [15, 'Top 15'], [20, 'Top 20'], [30, 'Top 30']], (v) => Store.updateSettings({ nationTopN: Number(v) }), 'Top national teams') }),
     row({ ic: 'star', title: 'What counts as big', desc: `${plural(Store.bigTeams().length, 'big team')}${s.big ? ', edited by you' : ''}`, href: '#/big', end: icon('chevron', 'chev') })));
 }
@@ -921,7 +929,7 @@ function settings(main) {
         h('span', { class: 'row-desc' }, said.length ? `${said.length > 1 ? `${said.slice(0, -1).join(', ')} and ${said.at(-1)}` : said[0]} before` : 'Off')),
       h('div', { class: 'seg' }, [['leadDay', '1 day'], ['leadHour', '1 hour'], ['leadFive', '5 min']].map(([k, l]) =>
         h('button', { class: st[k] ? 'on' : '', 'aria-pressed': st[k] ? 'true' : 'false', onclick: () => Store.updateSettings({ [k]: !st[k] }) }, st[k] ? icon('check') : null, l)))),
-    'Notification' in window ? switchRow({ ic: 'info', title: 'Notifications in this browser', desc: Notification.permission === 'denied' ? 'Blocked in your browser settings' : 'While a Regista tab is open' },
+    'Notification' in window ? switchRow({ ic: 'tab', title: 'Notifications in this browser', desc: Notification.permission === 'denied' ? 'Blocked in your browser settings' : 'While a Regista tab is open' },
       s.local.notify && Notification.permission !== 'denied', async (v) => {
         if (v && Notification.permission !== 'granted') await Notification.requestPermission();
         Store.updateLocal({ notify: v && Notification.permission === 'granted' });
@@ -935,7 +943,7 @@ function settings(main) {
   page.append(group(
     h('div', { class: 'row wrap' }, h('span', { class: 'row-ic' }, icon('palette')), h('span', { class: 'row-body' }, h('span', { class: 'row-title' }, 'Theme')),
       seg([['system', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], s.local.theme, (v) => Store.updateLocal({ theme: v }))),
-    isDark() ? switchRow({ title: 'Pure black', desc: 'A black background in the dark theme' }, s.local.pureBlack, (v) => Store.updateLocal({ pureBlack: v })) : null));
+    isDark() ? switchRow({ ic: 'contrast', title: 'Pure black', desc: 'A black background in the dark theme' }, s.local.pureBlack, (v) => Store.updateLocal({ pureBlack: v })) : null));
 
   // Sync
   page.append(heading('Sync'));
@@ -951,7 +959,7 @@ function settings(main) {
       row({ ic: 'cloud', title: ds.email, desc: status, descCls: ds.error || ds.needsToken ? 'err' : '',
         end: ds.needsToken ? h('button', { class: 'btn filled small', onclick: connect }, 'Reconnect') : iconBtn('sync', 'Sync now', () => (Drive.hasToken() ? Drive.sync() : connect()), ds.busy ? 'spin' : '') }),
       row({ ic: 'storage', title: 'In your Google Drive', desc: `${kb(ds.size || use.syncFile)} in Regista's hidden app folder` }),
-      row({ title: 'Sign out', desc: 'Your choices stay in this browser and in Drive', end: h('button', { class: 'btn outline small', onclick: () => { Drive.signOut(); toast('Signed out'); } }, 'Sign out') })));
+      row({ ic: 'logout', title: 'Sign out', desc: 'Your choices stay in this browser and in Drive', end: h('button', { class: 'btn outline small', onclick: () => { Drive.signOut(); toast('Signed out'); } }, 'Sign out') })));
   }
 
   // Data
@@ -969,7 +977,7 @@ function settings(main) {
   page.append(heading('Storage'));
   page.append(group(
     row({ ic: 'data', title: `${kb(use.total)} in this browser`, desc: `Fixtures ${kb(use.fixtures)} · team lists ${kb(use.teams)} · ratings ${kb(use.ratings)} · your choices ${kb(use.choices)}` }),
-    row({ title: 'Clear this browser', desc: 'Removes everything Regista keeps here' + (ds.email ? '; Drive keeps your choices' : ''),
+    row({ ic: 'trash', title: 'Clear this browser', desc: 'Removes everything Regista keeps here' + (ds.email ? '; Drive keeps your choices' : ''),
       end: h('button', { class: 'btn outline small', onclick: () => dialog((close) => [h('h2', {}, 'Clear this browser?'),
         h('p', {}, ds.email ? 'Fixtures, teams and your choices are removed here; signing in again brings your choices back from Drive.' : "Your follows, big teams and settings are only in this browser, so they'll be gone."),
         h('div', { class: 'dlg-actions' }, h('button', { class: 'btn text', onclick: close }, 'Cancel'), h('button', { class: 'btn filled', onclick: () => { Drive.signOut(); Store.clearAll(); } }, 'Clear'))]) }, 'Clear') })));

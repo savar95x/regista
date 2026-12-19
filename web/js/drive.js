@@ -3,8 +3,8 @@
 // writes the same file. Each section (follows, leagues, big teams, mutes, settings) carries the time it last changed; a sync
 // pulls the file, keeps the newer side of each section and uploads the result if this browser had anything newer.
 
-import { CLIENT_ID, SYNC_FILE } from './config.js?v=5';
-import * as Store from './store.js?v=5';
+import { CLIENT_ID, SYNC_FILE } from './config.js?v=6';
+import * as Store from './store.js?v=6';
 
 const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';

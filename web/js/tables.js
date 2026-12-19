@@ -1,8 +1,8 @@
 // League tables (Tables.kt): ESPN standings for the big five, this season's every few hours and last season's once a
 // season, for the six-pointer, top-4 and in-form rules in rules.js.
 
-import { C } from './comps.js?v=5';
-import { canonical } from './names.js?v=5';
+import { C } from './comps.js?v=6';
+import { canonical } from './names.js?v=6';
 
 const BASES = ['https://site.api.espn.com/apis/v2/sports/soccer', './x/espn/apis/v2/sports/soccer'];
 
