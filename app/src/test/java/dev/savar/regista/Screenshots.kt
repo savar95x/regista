@@ -245,7 +245,7 @@ class Screenshots {
         )
         Store.seed(
             matches = listOf(
-                Match("s1", Comps.SERIE_A, "Serie A", at(0, 1, 30), juve, roma, venue = "Allianz Stadium"),
+                Match("s1", Comps.SERIE_A, "Serie A", at(1, 1, 30), juve, roma, venue = "Allianz Stadium"),
                 Match("s2", Comps.SERIE_A, "Serie A", at(1, 19, 30), lazio, frosinone),
                 Match("s3", Comps.SERIE_A, "Serie A", at(2, 23, 0), roma, como),
                 Match("s4", Comps.SERIE_A, "Serie A", at(3, 1, 15), milan, lazio),
@@ -264,7 +264,7 @@ class Screenshots {
     @Test fun seasonBig() {
         seedSeason()
         shot("season_big_dark", ThemeMode.DARK) {
-            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.offset(y = (-900).dp)) {
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.offset(y = (-520).dp)) {
                 RegistaRoot(null, {}, preview = true, startTab = Tab.FOLLOWING, startBig = true, previewHealth = healthy)
             }
         }
