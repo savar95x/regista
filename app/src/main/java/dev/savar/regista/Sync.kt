@@ -44,8 +44,31 @@ object Sync {
         Store.load(ctx)
         Drive.syncIfStale(ctx)
         val now = System.currentTimeMillis()
-        if (now - Store.sync.at < maxAgeMs && Store.matches.isNotEmpty() && !scoreDue(now)) return
+        if (now - Store.sync.at < maxAgeMs && Store.matches.isNotEmpty() && !scoreDue(now)) {
+            // Fixtures are fresh, but the league tables may not be (first open after 0.9.22, or a failed fetch):
+            // they don't wait for the next fixtures update.
+            if (tablesDue(now)) scope.launch { refreshTables(ctx) }
+            return
+        }
         scope.launch { run(ctx) }
+    }
+
+    @Volatile private var tablesTried = 0L
+
+    /** Tables wanted (a rule that reads them is on) and missing or over 3 hours old; retried at most every 10 min. */
+    private fun tablesDue(now: Long): Boolean {
+        val s = Store.settings
+        if (!s.tableOn && !s.inFormOn) return false
+        if (now - tablesTried < 10 * 60_000L) return false
+        return Store.tables.isEmpty() || now - Store.tablesAt > 3 * 3_600_000L
+    }
+
+    /** League tables only, then the reminders they change. */
+    suspend fun refreshTables(ctx: Context) = lock.withLock {
+        tablesTried = System.currentTimeMillis()
+        val t = runCatching { Tables.fetch(Store.tables) }.getOrNull()?.takeIf { it.isNotEmpty() } ?: return@withLock
+        withContext(Dispatchers.Main) { Store.saveTables(t) }
+        Reminders.reschedule(ctx)
     }
 
     /**
@@ -117,6 +140,7 @@ object Sync {
             }
             // League tables: every few hours (they move after each matchday). Last season's comes once a season.
             if ((s.tableOn || s.inFormOn) && (Store.tables.isEmpty() || now - Store.tablesAt > 3 * 3_600_000L)) {
+                tablesTried = now
                 runCatching { Tables.fetch(Store.tables) }.getOrNull()?.takeIf { it.isNotEmpty() }
                     ?.let { t -> withContext(Dispatchers.Main) { Store.saveTables(t) } }
             }

@@ -171,7 +171,9 @@ object TeamSheets {
         }
         val home = side(true) ?: return null
         val away = side(false) ?: return null
-        return Lineups(home, away, assists(root))
+        // Only assists by someone on either team sheet: a commentary line can end in other words ("… confirmed").
+        val sheet = home.starters + home.bench + away.starters + away.bench
+        return Lineups(home, away, assists(root).filter { a -> sheet.any { sameName(a.by, it.name) } })
     }
 
     private val ASSISTED = Regex("""Assisted by (.+?)(?:\s+(?:with|following|after)\b|\.(?=\s|$)|$)""")
@@ -229,7 +231,7 @@ object TeamSheets {
     internal fun line(code: String): String {
         val c = code.uppercase().substringBefore('-')
         return when {
-            c.isBlank() -> ""
+            c.isBlank() || c == "SUB" -> "" // ESPN lists the bench as "SUB": no line to show
             c == "G" || c == "GK" -> "GK"
             c in setOf("F", "CF", "ST", "S", "SS", "LF", "RF", "W", "LW", "RW", "FW") -> "FW"
             c.endsWith("B") || c.startsWith("CD") || c == "D" || c == "DF" || c == "SW" -> "DF"
