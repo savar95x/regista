@@ -2,14 +2,14 @@
 // Android app's family (Barlow, the whistle's lime and olive) but laid out as a website: a sidebar on wide screens,
 // a top bar and tabs on phones, fixture rows that use the width. Plain DOM, re-rendered on every change, no motion.
 
-import * as Store from './store.js?v=7';
-import * as Drive from './drive.js?v=7';
-import * as Src from './sources.js?v=7';
-import * as Comps from './comps.js?v=7';
-import * as Sheets from './lineups.js?v=7';
-import * as Tables from './tables.js?v=7';
-import { key } from './rules.js?v=7';
-import { canonical, norm } from './names.js?v=7';
+import * as Store from './store.js?v=8';
+import * as Drive from './drive.js?v=8';
+import * as Src from './sources.js?v=8';
+import * as Comps from './comps.js?v=8';
+import * as Sheets from './lineups.js?v=8';
+import * as Tables from './tables.js?v=8';
+import { key } from './rules.js?v=8';
+import { canonical, norm } from './names.js?v=8';
 
 const { s } = Store;
 const $app = document.getElementById('app');
@@ -209,28 +209,49 @@ function syncLine() {
     h('span', { class: `dot ${ds.busy ? 'busy' : bad ? 'warn' : 'on'}` }), h('span', { class: 'sl-text' }, ds.needsToken ? 'Reconnect Google' : ds.error ? "Couldn't sync" : ds.email));
 }
 
+// ---------- motion ----------
+// Every change re-renders the page, so nothing persists to animate. A control that changed since the
+// render just before draws itself in its old state, and after() flips it once it is on screen.
+let renderSeq = 0, lastRoute = null, lastTab = null, flips = [];
+const memo = new Map();
+function was(key, val) {
+  const m = memo.get(key);
+  memo.set(key, { val, seq: renderSeq });
+  return m && m.seq === renderSeq - 1 ? m.val : val;
+}
+const after = (fn) => flips.push(fn);
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+
 function render() {
+  renderSeq++;
+  flips = [];
   applyTheme();
   const r = route();
   const tab = tabOf(r);
-  const main = h('main', { id: 'main' });
-  const brand = () => h('a', { class: 'brand', href: '#/up-next' }, h('img', { src: 'icon-512.png?v=7', alt: '' }), h('span', {}, 'Regista'));
+  const key = location.hash;
+  const moved = lastRoute !== null && key !== lastRoute;
+  const tabMoved = lastTab !== null && tab !== lastTab;
+  lastRoute = key; lastTab = tab;
+  const main = h('main', { id: 'main', class: moved && !still.matches ? 'enter' : '' });
+  const brand = () => h('a', { class: 'brand', href: '#/up-next' }, h('img', { src: 'icon-512.png?v=8', alt: '' }), h('span', {}, 'Regista'));
   $app.replaceChildren(
     h('aside', { class: 'side' },
       brand(),
-      h('nav', { class: 'side-nav', 'aria-label': 'Pages' }, TABS.map((t) => h('a', { class: `nav-item ${tab === t.id ? 'on' : ''}`, href: `#/${t.id}`, 'aria-current': tab === t.id ? 'page' : null },
+      h('nav', { class: 'side-nav', 'aria-label': 'Pages' }, TABS.map((t) => h('a', { class: `nav-item ${tab === t.id ? 'on' : ''} ${tab === t.id && tabMoved ? 'fresh' : ''}`, href: `#/${t.id}`, 'aria-current': tab === t.id ? 'page' : null },
         h('span', { class: 'nav-ic' }, icon(tab === t.id && t.on ? t.on : t.icon)), t.label))),
       h('div', { class: 'grow' }),
       syncLine()),
     h('header', { class: 'top' }, brand(), h('div', { class: 'grow' }), syncLine()),
     main,
-    h('nav', { class: 'tabs', 'aria-label': 'Pages' }, TABS.map((t) => h('a', { class: tab === t.id ? 'on' : '', href: `#/${t.id}`, 'aria-current': tab === t.id ? 'page' : null },
+    h('nav', { class: 'tabs', 'aria-label': 'Pages' }, TABS.map((t) => h('a', { class: `${tab === t.id ? 'on' : ''} ${tab === t.id && tabMoved ? 'fresh' : ''}`, href: `#/${t.id}`, 'aria-current': tab === t.id ? 'page' : null },
       h('span', { class: 'pill' }, icon(tab === t.id && t.on ? t.on : t.icon)), t.label))));
   const page = { 'up-next': upNext, results, following, settings, leagues, league, big, match: matchPage }[r.page];
   page(main, r.arg);
   const titles = { 'up-next': '', results: 'Results', following: 'Following', settings: 'Settings', leagues: 'Leagues', big: 'What counts as big' };
   const t = r.page === 'match' ? matchTitle(r.arg) : r.page === 'league' ? Comps.name(r.arg) : titles[r.page];
   document.title = t ? `${t} · Regista` : 'Regista';
+  if (flips.length && !still.matches) { void $app.offsetWidth; flips.forEach((f) => f()); }
+  else flips.forEach((f) => f());
 }
 
 // Re-render without losing focus or scroll in an input the user is typing in.
@@ -281,22 +302,34 @@ function row({ ic, title, desc, end, href, onclick, cls = '', descCls = '' }) {
   return h('div', { class: `row ${cls}` }, kids);
 }
 
-const switchEl = (val, onchange) => h('span', { class: 'switch' }, h('input', { type: 'checkbox', checked: val, onchange: (e) => onchange(e.target.checked) }), h('span', { class: 'track' }, h('span', { class: 'thumb' }, icon('check'))));
+function switchEl(val, onchange, key = '') {
+  const shown = key ? was(`sw:${key}`, val) : val;
+  const input = h('input', { type: 'checkbox', checked: shown, onchange: (e) => onchange(e.target.checked) });
+  if (shown !== val) after(() => { input.checked = val; });
+  return h('span', { class: 'switch' }, input, h('span', { class: 'track' }, h('span', { class: 'thumb' }, icon('check'))));
+}
 
 function switchRow(opts, val, onchange) {
   return h('label', { class: 'row click' }, opts.ic ? h('span', { class: 'row-ic' }, icon(opts.ic)) : null,
     h('span', { class: 'row-body' }, h('span', { class: 'row-title' }, opts.title), opts.desc ? h('span', { class: 'row-desc' }, opts.desc) : null),
-    switchEl(val, onchange));
+    switchEl(val, onchange, opts.title));
 }
 
 function select(val, opts, onchange, label) {
   return h('select', { class: 'sel', 'aria-label': label, onchange: (e) => onchange(e.target.value) }, opts.map(([v, l]) => h('option', { value: v, selected: String(v) === String(val) }, l)));
 }
 
-function seg(items, active, onpick, cls = '') {
-  return h('div', { class: `seg ${cls}`, role: 'group' }, items.map(([id, label, n]) =>
-    h('button', { class: active === id ? 'on' : '', 'aria-pressed': active === id ? 'true' : 'false', onclick: () => onpick(id) },
-      active === id ? icon('check') : null, label, n != null ? h('span', { class: 'n' }, n) : null)));
+/** Material segmented buttons: equal cells, the fill slides to the picked one and its check grows in. */
+function seg(items, active, onpick, cls = '', key = '') {
+  const shown = key ? was(`seg:${key}`, active) : active;
+  const at = (id) => Math.max(0, items.findIndex(([x]) => x === id));
+  const btns = items.map(([id, label, n]) =>
+    h('button', { class: shown === id ? 'on' : '', 'aria-pressed': active === id ? 'true' : 'false', onclick: () => onpick(id) },
+      h('span', { class: 'ck' }, icon('check')), h('span', { class: 'lbl' }, label), n != null ? h('span', { class: 'n' }, n) : null));
+  const fill = h('span', { class: 'seg-fill', 'aria-hidden': 'true' });
+  const el = h('div', { class: `seg ${cls}`, role: 'group', style: `--n:${items.length};--i:${at(shown)}` }, fill, btns);
+  if (shown !== active) after(() => { el.style.setProperty('--i', at(active)); btns.forEach((b, i) => b.classList.toggle('on', items[i][0] === active)); });
+  return el;
 }
 
 function note(cls, title, text, ...actions) {
@@ -391,7 +424,7 @@ function upNext(main) {
   const page = h('div', { class: 'list-page' });
   main.append(page);
   page.append(pageHead('Up next', sub,
-    both ? seg([['all', 'All', counts.all], ['following', 'Yours', counts.following], ['big', 'Big', counts.big]], ui.filter, (id) => { ui.filter = id; rerender(); }, 'filter') : null,
+    both ? seg([['all', 'All', counts.all], ['following', 'Yours', counts.following], ['big', 'Big', counts.big]], ui.filter, (id) => { ui.filter = id; rerender(); }, 'filter', 'filter') : null,
     upcoming.length ? iconBtn('calendar', 'Add all to your calendar (.ics)', () => downloadIcs(upcoming, 'regista.ics')) : null,
     iconBtn('refresh', 'Update fixtures (R)', () => refresh(), s.syncing ? 'spin' : '')));
 
@@ -521,7 +554,7 @@ function remindersCard(m, now) {
     h('label', { class: 'lead mute' }, h('span', {}, 'Remind me about this match'), switchEl(!muted, (on) => {
       Store.setMuted(m.id, !on);
       toast(on ? 'Reminders back on' : 'Muted', { label: 'Undo', run: () => Store.setMuted(m.id, muted) });
-    })),
+    }, `mute:${m.id}`)),
     h('div', { class: 'panel-actions' },
       h('a', { class: 'btn tonal small', href: gcalLink(m), target: '_blank', rel: 'noopener' }, icon('calendar'), 'Google Calendar'),
       h('button', { class: 'btn text small', onclick: () => downloadIcs([m], `${slug(m.home.name)}-v-${slug(m.away.name)}.ics`) }, icon('download'), 'Calendar file')));
@@ -925,11 +958,9 @@ function settings(main) {
   const said = leads.map((l) => l.short);
   page.append(heading('Reminders'));
   page.append(group(
-    h('div', { class: 'row wrap' }, h('span', { class: 'row-ic' }, icon('bell')),
-      h('span', { class: 'row-body' }, h('span', { class: 'row-title' }, 'Remind me before kick-off'),
-        h('span', { class: 'row-desc' }, said.length ? `${said.length > 1 ? `${said.slice(0, -1).join(', ')} and ${said.at(-1)}` : said[0]} before` : 'Off')),
-      h('div', { class: 'seg' }, [['leadDay', '1 day'], ['leadHour', '1 hour'], ['leadFive', '5 min']].map(([k, l]) =>
-        h('button', { class: st[k] ? 'on' : '', 'aria-pressed': st[k] ? 'true' : 'false', onclick: () => Store.updateSettings({ [k]: !st[k] }) }, st[k] ? icon('check') : null, l)))),
+    // As in the app: one row with what's on, and a short list of tick boxes behind it.
+    row({ ic: 'bell', title: 'Remind me', desc: said.length ? `${said.length > 1 ? `${said.slice(0, -1).join(', ')} and ${said.at(-1)}` : said[0]} before kick-off` : 'Off',
+      onclick: leadDialog, end: icon('chevron', 'chev') }),
     'Notification' in window ? switchRow({ ic: 'tab', title: 'Notifications in this browser', desc: Notification.permission === 'denied' ? 'Blocked in your browser settings' : 'While a Regista tab is open' },
       s.local.notify && Notification.permission !== 'denied', async (v) => {
         if (v && Notification.permission !== 'granted') await Notification.requestPermission();
@@ -942,8 +973,8 @@ function settings(main) {
   // Look
   page.append(heading('Look'));
   page.append(group(
-    h('div', { class: 'row wrap' }, h('span', { class: 'row-ic' }, icon('palette')), h('span', { class: 'row-body' }, h('span', { class: 'row-title' }, 'Theme')),
-      seg([['system', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], s.local.theme, (v) => Store.updateLocal({ theme: v }))),
+    h('div', { class: 'row stack' }, h('span', { class: 'row-ic' }, icon('palette')), h('span', { class: 'row-body' }, h('span', { class: 'row-title' }, 'Theme')),
+      seg([['system', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], s.local.theme, (v) => Store.updateLocal({ theme: v }), 'full', 'theme')),
     isDark() ? switchRow({ ic: 'contrast', title: 'Pure black', desc: 'A black background in the dark theme' }, s.local.pureBlack, (v) => Store.updateLocal({ pureBlack: v })) : null));
 
   // Sync
@@ -993,11 +1024,22 @@ function settings(main) {
       h('span', { class: 'row-desc' }, h('kbd', {}, '1'), '–', h('kbd', {}, '4'), ' pages · ', h('kbd', {}, '/'), ' find a team · ', h('kbd', {}, 'R'), ' update · ', h('kbd', {}, 'Esc'), ' back')))));
 }
 
+function leadDialog() {
+  const st = s.settings;
+  const tick = (k, label) => h('label', { class: 'tick-row' },
+    h('span', { class: 'tick' }, h('input', { type: 'checkbox', checked: !!st[k], onchange: (e) => Store.updateSettings({ [k]: e.target.checked }) }), h('span', { class: 'box' }, icon('check'))),
+    h('span', {}, label));
+  dialog((close) => [h('h2', {}, 'Remind me'),
+    h('div', { class: 'ticks' }, tick('leadDay', 'A day before'), tick('leadHour', 'An hour before'), tick('leadFive', '5 minutes before')),
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'btn text', onclick: close }, 'Done'))]);
+}
+
 function dialog(build) {
   const d = h('dialog', {});
-  const close = () => d.close();
+  const close = () => { if (still.matches) return d.close(); d.classList.add('out'); setTimeout(() => d.close(), 120); };
   d.addEventListener('close', () => d.remove());
   d.addEventListener('click', (e) => { if (e.target === d) close(); });
+  d.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
   d.append(h('div', { class: 'dlg' }, build(close)));
   document.body.append(d);
   d.showModal();

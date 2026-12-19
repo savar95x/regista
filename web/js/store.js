@@ -2,10 +2,10 @@
 // What you choose (follows, big teams, mutes, reminder settings) is small and syncs through Google Drive (drive.js);
 // fixtures, the team list and Elo ranks are caches, refetched as needed and never synced.
 
-import * as Rules from './rules.js?v=7';
-import * as Src from './sources.js?v=7';
-import * as Tables from './tables.js?v=7';
-import { key } from './rules.js?v=7';
+import * as Rules from './rules.js?v=8';
+import * as Src from './sources.js?v=8';
+import * as Tables from './tables.js?v=8';
+import { key } from './rules.js?v=8';
 
 const P = 'regista.';
 const read = (k, d) => { try { const v = localStorage.getItem(P + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
