@@ -268,7 +268,7 @@ class Screenshots {
         // The page laid out taller than the screen, then moved up so "This season" is in view.
         shot("season_big_dark", ThemeMode.DARK) {
             androidx.compose.foundation.layout.Box(
-                androidx.compose.ui.Modifier.offset(y = (-1250).dp)
+                androidx.compose.ui.Modifier.offset(y = (-760).dp)
                     .wrapContentHeight(androidx.compose.ui.Alignment.Top, unbounded = true)
                     .requiredHeight(2400.dp),
             ) { BigSettingsPage(onBack = {}, onAddBig = {}) }
