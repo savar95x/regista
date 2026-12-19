@@ -1,8 +1,10 @@
 // The product logic (Rules.kt): why a match is worth a reminder. Teams are plain objects
-// { id, name, short, abbr, logo, nation }; follows are { team, mode: 'ALL' | 'BIG' }.
+// { id, name, short, abbr, logo, nation }; follows are { team, mode: 'ALL' | 'BIG' }; leagues are competition slugs
+// followed whole.
 
-import { canonical } from './names.js';
-import { C, shortName } from './comps.js';
+import { canonical, norm } from './names.js?v=4';
+import { C, shortName, order } from './comps.js?v=4';
+import * as Tables from './tables.js?v=4';
 
 export const key = (t) => canonical(t?.name);
 
@@ -78,6 +80,8 @@ export function config(s) {
     ...s,
     bigTeams,
     follows,
+    leagues: new Set(s.leagues ?? []),
+    spots: Tables.index(s.tables),
     bigKeys: new Set(bigTeams.map(key)),
     bigIds: new Set(bigTeams.map((t) => t.id).filter(Boolean)),
     followById: new Map(follows.filter((f) => f.team.id).map((f) => [f.team.id, f])),
@@ -88,6 +92,8 @@ export function config(s) {
 
 export function isBig(t, cfg) {
   if ((t.id && cfg.bigIds.has(t.id)) || cfg.bigKeys.has(key(t))) return true;
+  // In the Champions League places of a big league right now (Roma 4th in Serie A).
+  if (cfg.tableOn && Tables.topFour(cfg.spots.of(t))) return true;
   const [n, ranks] = t.nation ? [cfg.nationTopN, cfg.nationRanks] : [cfg.eloTopN, cfg.eloRanks];
   if (n > 0) {
     const r = rankOf(t, ranks);
@@ -96,40 +102,74 @@ export function isBig(t, cfg) {
   return false;
 }
 
+/** Two clubs close together in the fight for their league's top 4, by points. { home, away } ranks, or null. */
+export function sixPointer(m, cfg) {
+  if (!cfg.tableOn || !Tables.leagues.includes(m.comp)) return null;
+  const h = cfg.spots.of(m.home), a = cfg.spots.of(m.away);
+  if (!h || !a || h.league !== m.comp || a.league !== m.comp) return null;
+  if (!Tables.inRace(h) || !Tables.inRace(a) || Math.abs(h.points - a.points) > Tables.CLOSE_GAP) return null;
+  return { home: h.rank, away: a.rank };
+}
+
+/** A club well above last season's finish against an in-form, big or top-4-chasing club, any competition. */
+export function inForm(m, cfg) {
+  if (!cfg.inFormOn) return null;
+  const h = cfg.spots.of(m.home), a = cfg.spots.of(m.away);
+  const worthy = (t, sp) => Tables.inForm(sp) || Tables.inRace(sp) || isBig(t, cfg);
+  if (Tables.inForm(h) && worthy(m.away, a)) return { team: m.home, rank: h.rank };
+  if (Tables.inForm(a) && worthy(m.home, h)) return { team: m.away, rank: a.rank };
+  return null;
+}
+
 /**
  * Reasons this match is up next, most specific first: { kind, label, team? }. Empty = not relevant.
- * Kinds: following, biggame, derby, knockout, bigmatch.
+ * Kinds: following, league, biggame, derby, knockout, sixpointer, inform, bigmatch. Finished matches only count with [finished] (Results),
+ * so they leave Up next once they're over.
  */
-export function reasons(m, cfg) {
-  if (m.status === 'CANCELLED' || m.status === 'FINISHED') return [];
+export function reasons(m, cfg, finished = false) {
+  if (m.status === 'CANCELLED' || (m.status === 'FINISHED' && !finished)) return [];
   const out = [];
   const derby = cfg.derbiesOn ? derbyName(m) : null;
   const knockout = cfg.knockoutsOn ? knockoutLabel(m) : null;
   const bothBig = isBig(m.home, cfg) && isBig(m.away, cfg);
+  const six = sixPointer(m, cfg);
+  const form = inForm(m, cfg);
   for (const side of [m.home, m.away]) {
     const f = (side.id && cfg.followById.get(side.id)) || cfg.followByKey.get(key(side));
     if (!f) continue;
     const opponent = side === m.home ? m.away : m.home;
     if (f.mode === 'BIG') {
-      if (isBig(opponent, cfg) || derby || knockout) out.push({ kind: 'biggame', team: f.team, label: `${f.team.short || f.team.name} · big game` });
+      if (isBig(opponent, cfg) || derby || knockout || six || form) out.push({ kind: 'biggame', team: f.team, label: `${f.team.short || f.team.name} · big game` });
     } else {
       out.push({ kind: 'following', team: f.team, label: `Following ${f.team.short || f.team.name}` });
     }
   }
+  if (cfg.leagues.has(m.comp) && !out.some((r) => r.kind === 'following')) {
+    out.unshift({ kind: 'league', slug: m.comp, label: `Following ${shortName(m.comp, m.compName)}` });
+  }
   if (cfg.bigMatchesOn || out.length) {
     if (derby) out.push({ kind: 'derby', label: derby });
     if (knockout) out.push({ kind: 'knockout', label: knockout });
-    if (cfg.bigMatchesOn && bothBig && !derby && !knockout) out.push({ kind: 'bigmatch', label: 'Big match' });
   }
-  if (!cfg.bigMatchesOn && !out.some((r) => r.kind === 'following' || r.kind === 'biggame')) return [];
+  // Most specific first: a six-pointer or an in-form club says more than "Big match".
+  if (six) out.push({ kind: 'sixpointer', label: `Six-pointer · ${Tables.ordinal(six.home)} v ${Tables.ordinal(six.away)}` });
+  if (form) out.push({ kind: 'inform', team: form.team, label: `${form.team.short || form.team.name} in form · ${Tables.ordinal(form.rank)}` });
+  if (cfg.bigMatchesOn && bothBig && !derby && !knockout) out.push({ kind: 'bigmatch', label: 'Big match' });
+  // A derby or knockout alone only counts when big matches are on; with them off it's just a label.
+  if (!cfg.bigMatchesOn && !out.some((r) => ['following', 'league', 'biggame', 'sixpointer', 'inform'].includes(r.kind))) return [];
   return out;
 }
 
-export function relevant(matches, cfg) {
+/** The one order for fixtures (Match.ORDER): kick-off, competition, home team, id. Same-time matches never reshuffle. */
+export function byOrder(a, b) {
+  return a.kickoff - b.kickoff || order(a.comp) - order(b.comp) || norm(a.home.name).localeCompare(norm(b.home.name)) || String(a.id).localeCompare(String(b.id));
+}
+
+export function relevant(matches, cfg, finished = false) {
   const out = [];
   for (const m of matches) {
-    const r = reasons(m, cfg);
+    const r = reasons(m, cfg, finished);
     if (r.length) out.push({ match: m, reasons: r });
   }
-  return out.sort((a, b) => a.match.kickoff - b.match.kickoff);
+  return out.sort((a, b) => byOrder(a.match, b.match));
 }

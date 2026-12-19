@@ -1,8 +1,8 @@
 // Fixtures and ratings (Sources.kt). ESPN's scoreboard answers browsers directly; everything without CORS goes
 // through same-origin rewrites on apps.savar.is-a.dev (react-apps/vercel.json): ./x/espn, ./x/clubelo, ./x/elonat, ./x/fd.
 
-import * as Comps from './comps.js';
-import { canonical, same } from './names.js';
+import * as Comps from './comps.js?v=4';
+import { canonical, same } from './names.js?v=4';
 
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
 const ESPN_PROXY = './x/espn/apis/site/v2/sports/soccer';
@@ -67,6 +67,8 @@ export function parseScoreboard(slug, root) {
           : type.state === 'in' ? 'LIVE'
             : type.state === 'post' || type.completed ? 'FINISHED' : 'SCHEDULED';
       const notes = (comp.notes ?? []).map((n) => n.headline).filter(Boolean);
+      const final = status === 'FINISHED';
+      const num = (x) => { const n = parseInt(String(x ?? '').trim(), 10); return Number.isFinite(n) ? n : null; };
       const seasonSlug = e.season?.slug || '';
       const stageText = notes[0] || '';
       out.push({
@@ -79,13 +81,52 @@ export function parseScoreboard(slug, root) {
         venue: comp.venue?.fullName || '',
         status,
         timeTbd: comp.timeValid === false,
+        homeScore: final ? num(homeO?.score) : null,
+        awayScore: final ? num(awayO?.score) : null,
+        homePens: final ? num(homeO?.shootoutScore) : null,
+        awayPens: final ? num(awayO?.shootoutScore) : null,
+        events: final ? events(comp, String(homeO?.team?.id ?? '')) : [],
       });
     } catch { /* skip odd events */ }
   }
   return out;
 }
 
+/**
+ * Goals and red cards from a competition's "details" (Sources.kt events): { minute, home, kind, player }, kind GOAL,
+ * PENALTY, OWN_GOAL or RED_CARD. Shoot-out kicks and yellow cards are left out.
+ */
+export function events(comp, homeId) {
+  const out = [];
+  for (const d of comp.details ?? []) {
+    const text = String(d.type?.text ?? '').toLowerCase();
+    if (d.shootout || text.includes('shootout') || text.includes('missed') || text.includes('saved')) continue;
+    let kind;
+    if (d.redCard || text.includes('red card')) kind = 'RED_CARD';
+    else if (!d.scoringPlay && !text.includes('goal') && !text.includes('penalty - scored')) continue;
+    else if (d.ownGoal || text.includes('own goal')) kind = 'OWN_GOAL';
+    else if (d.penaltyKick || text.includes('penalty')) kind = 'PENALTY';
+    else kind = 'GOAL';
+    const a = d.athletesInvolved?.[0];
+    out.push({ minute: d.clock?.displayValue || '', home: String(d.team?.id ?? '') === homeId, kind, player: a?.shortName || a?.displayName || '' });
+  }
+  return out;
+}
+
 const pad = (n) => String(n).padStart(2, '0');
+const ymd = (d) => `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}`;
+
+/** The days (YYYYMMDD) of month [m] (YYYYMM) inside [from, to]. */
+function days(m, from, to) {
+  const out = [];
+  const d = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(4)) - 1, 1));
+  const lo = Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate());
+  while (`${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}` === m) {
+    if (d.getTime() >= lo && d <= to) out.push(ymd(d));
+    d.setUTCDate(d.getUTCDate() + 1);
+  }
+  return out;
+}
 
 /** Months (YYYYMM) touching [from, to]. ESPN rejects date ranges since Dec 2026, but answers whole months. */
 function months(from, to) {
@@ -98,41 +139,53 @@ function months(from, to) {
   return out;
 }
 
+/**
+ * Every competition, one request per competition and month. A month that fails is asked again day by day (if a
+ * test day answers), so one kind of request breaking doesn't cost a competition. Throws when no big league answers.
+ */
 export async function espnMatches(from, to, onProgress) {
   const ms = months(from, to);
-  let coreOk = 0;
-  let done = 0;
-  const tasks = [];
-  for (const c of Comps.ALL) {
-    for (const m of ms) {
-      tasks.push(async () => {
-        try {
-          const list = parseScoreboard(c.slug, await get(`${ESPN}/${c.slug}/scoreboard?dates=${m}&limit=500`));
-          if (c.core) coreOk++;
-          return list;
-        } finally {
-          onProgress?.(++done / tasks.length);
-        }
-      });
+  let coreOk = 0, done = 0, why = '';
+  const fetchOne = (c, dates) => async () => {
+    try {
+      const list = parseScoreboard(c.slug, await get(`${ESPN}/${c.slug}/scoreboard?dates=${dates}&limit=500`));
+      if (c.core) coreOk++;
+      return list;
+    } catch (e) {
+      why ||= e.status ? `HTTP ${e.status}` : e.name === 'TimeoutError' ? 'timed out' : 'no connection';
+      throw e;
     }
+  };
+  const asks = Comps.ALL.flatMap((c) => ms.map((m) => [c, m]));
+  const total = asks.length;
+  const res = await pool(asks.map(([c, m]) => async () => { try { return await fetchOne(c, m)(); } finally { onProgress?.(++done / total); } }), 8);
+  const failed = asks.filter((_, i) => !res[i].ok);
+  let byDay = [];
+  if (failed.length) {
+    const probe = Comps.ALL.find((c) => c.core);
+    const ok = await fetchOne(probe, ymd(new Date()))().then(() => true, () => false);
+    if (ok) byDay = await pool(failed.flatMap(([c, m]) => days(m, from, to).map((d) => fetchOne(c, d))), 8);
   }
-  const res = await pool(tasks, 8);
-  if (coreOk === 0) throw new SourceError("ESPN didn't answer");
+  if (coreOk === 0) throw new SourceError(`ESPN didn't answer${why ? ` (${why})` : ''}`);
   const seen = new Set();
   const lo = from.getTime(), hi = to.getTime();
-  return res.filter((r) => r.ok).flatMap((r) => r.value)
+  return [...res, ...byDay].filter((r) => r.ok).flatMap((r) => r.value)
     .filter((m) => m.kickoff >= lo && m.kickoff <= hi && !seen.has(m.id) && seen.add(m.id));
 }
 
-/** Teams for search and crests: club league rosters plus national-team lists. */
+/** One league's teams (club or national list). */
+export async function leagueTeams(slug, nation = false) {
+  const root = await get(`${ESPN_PROXY}/${slug}/teams?limit=500`);
+  return (root.sports?.[0]?.leagues?.[0]?.teams ?? []).map((t) => espnTeam(t.team, nation)).filter(Boolean);
+}
+
+/** Each list's teams by slug: club leagues then national-team lists. Lists that fail are left out. */
 export async function espnTeams() {
   const lists = [...Comps.clubLeagues.map((s) => [s, false]), ...Comps.nationLists.map((s) => [s, true])];
-  const res = await pool(lists.map(([slug, nation]) => async () => {
-    const root = await get(`${ESPN_PROXY}/${slug}/teams?limit=500`);
-    return (root.sports?.[0]?.leagues?.[0]?.teams ?? []).map((t) => espnTeam(t.team, nation)).filter(Boolean);
-  }), 5);
-  const seen = new Set();
-  return res.filter((r) => r.ok).flatMap((r) => r.value).filter((t) => !seen.has(t.id) && seen.add(t.id));
+  const res = await pool(lists.map(([slug, nation]) => () => leagueTeams(slug, nation)), 5);
+  const out = {};
+  lists.forEach(([slug], i) => { if (res[i].ok && res[i].value.length) out[slug] = res[i].value; });
+  return out;
 }
 
 /** Player search, best-effort: [{ id, name, subtitle, club, nation }]. */
@@ -185,6 +238,13 @@ export async function fdMatches(token, from, to) {
       const home = t(m.homeTeam), away = t(m.awayTeam), kickoff = Date.parse(m.utcDate);
       if (!home || !away || !Number.isFinite(kickoff)) continue;
       const st = m.status;
+      const final = st === 'FINISHED' || st === 'AWARDED';
+      const sc = m.score ?? {};
+      const n = (x) => (Number.isFinite(x) ? x : null);
+      // With a shoot-out, fullTime counts the penalties too: the match score is regular + extra time.
+      const shootout = sc.duration === 'PENALTY_SHOOTOUT' && n(sc.penalties?.home) != null;
+      const goals = (side) => (!shootout ? n(sc.fullTime?.[side]) : n(sc.regularTime?.[side]) != null
+        ? sc.regularTime[side] + (n(sc.extraTime?.[side]) ?? 0) : n(sc.fullTime?.[side]) != null ? sc.fullTime[side] - (sc.penalties[side] ?? 0) : null);
       out.push({
         id: `fd:${m.id}`, comp: slug, compName: Comps.name(slug, m.competition?.name || ''), kickoff, home, away,
         stage: String(m.stage || '').toLowerCase().replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()),
@@ -192,6 +252,11 @@ export async function fdMatches(token, from, to) {
         status: ['IN_PLAY', 'PAUSED', 'LIVE'].includes(st) ? 'LIVE' : ['FINISHED', 'AWARDED'].includes(st) ? 'FINISHED'
           : ['POSTPONED', 'SUSPENDED'].includes(st) ? 'POSTPONED' : st === 'CANCELLED' ? 'CANCELLED' : 'SCHEDULED',
         timeTbd: false,
+        homeScore: final ? goals('home') : null,
+        awayScore: final ? goals('away') : null,
+        homePens: final && shootout ? n(sc.penalties.home) : null,
+        awayPens: final && shootout ? n(sc.penalties.away) : null,
+        events: [],
       });
     }
     start = new Date(end.getTime() + 86400000);
