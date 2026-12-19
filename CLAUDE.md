@@ -65,8 +65,14 @@ Static site, no build step (ES modules), live at **https://apps.savar.is-a.dev/r
 Vercel serving the **main** branch of `savar95x/react-apps`; `deploy-web.yml` copies `web/` into its `regista-web/`
 folder on every push to main that touches `web/` (secret `API_TOKEN_GITHUB`), or run `scripts/deploy-web.sh`.
 `react-apps/vercel.json` proxies APIs without CORS under `/regista-web/x/*` (espn teams, clubelo, elonat, fd).
-`web/js/names.js`, `comps.js`, `rules.js`, `sources.js` are ports of `Names.kt`, `Comps.kt`, `Rules.kt`,
-`Sources.kt`: keep them in step. Choices live in localStorage (`regista.*`; the origin is shared with other apps).
+`web/js/names.js`, `comps.js`, `rules.js`, `sources.js`, `lineups.js`, `tables.js` are ports of `Names.kt`, `Comps.kt`, `Rules.kt`,
+`Sources.kt`, `Lineups.kt`, `Tables.kt`: keep them in step. A setting the web doesn't know rides along in its sync
+file untouched, but add new settings to `DEFAULT_SETTINGS` in `web/js/store.js` too. Since Dec 19 the site has the app's pages (Up next, Results, Following
+with leagues and cups, Settings, the match page with scorers, assists and line-ups) laid out as a website: a sidebar at
+900 px and up, a top bar and tabs below; fixture rows on one line from 720 px; the pitch lies on its side from 800 px.
+Barlow / Barlow Condensed and the app's fixed colours (Theme.kt) in `app.css`; static, no animations; sizes in rem
+(`html` 112.5%). Bump `?v=` on every import and in `index.html` together when you change a file. The Google token is
+kept in localStorage and renewed quietly (prompt=none) on the next click near its hour, like Rivedi's web. Choices live in localStorage (`regista.*`; the origin is shared with other apps).
 Reminders on the web = calendar files (.ics with alarms per lead), Google Calendar links, and notifications while a
 tab is open.
 

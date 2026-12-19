@@ -48,8 +48,14 @@ const bySlug = new Map(ALL.map((c) => [c.slug, c]));
 export const name = (slug, fallback = slug) => bySlug.get(slug)?.name ?? fallback;
 export const shortName = (slug, fallback = slug) => bySlug.get(slug)?.short ?? fallback;
 export const isInternational = (slug) => bySlug.get(slug)?.international === true;
+const index = new Map(ALL.map((c, i) => [c.slug, i]));
+/** Position in ALL, for a stable order of matches that kick off together; unknown competitions go last. */
+export const order = (slug) => index.get(slug) ?? ALL.length;
 
 export const clubLeagues = [C.EPL, C.LALIGA, C.SERIE_A, C.BUNDESLIGA, C.LIGUE_1, C.PRIMEIRA, C.EREDIVISIE, C.SCOTLAND, C.UCL, C.UEL, C.UECL];
+/** Domestic cups and super cups you can follow whole (no team list of their own). */
+export const cups = [C.COPA_DEL_REY, C.FA_CUP, C.LEAGUE_CUP, C.COPPA_ITALIA, C.DFB_POKAL, C.COUPE_DE_FRANCE, C.SUPERCOPA, C.SUPER_CUP];
+
 export const nationLists = [C.NATIONS, C.WORLD_CUP, C.FRIENDLY, C.COPA_AMERICA];
 
 export const footballData = {
