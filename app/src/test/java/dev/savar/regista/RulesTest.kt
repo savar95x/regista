@@ -194,8 +194,10 @@ class RulesTest {
     }
 
     @Test fun parseAssists() {
+        // Assists only count by someone on a team sheet, so the assisters are on them.
+        val named = mapOf("Home 8" to "Martin Ødegaard", "Away 7" to "Christos Tzolis")
         fun roster(side: String, assister: Int = 0) = (1..11).joinToString(",", "[", "]") { n ->
-            """{"starter":true,"jersey":"$n","athlete":{"displayName":"$side $n"},"position":{"abbreviation":"CM"},""" +
+            """{"starter":true,"jersey":"$n","athlete":{"displayName":"${named["$side $n"] ?: "$side $n"}"},"position":{"abbreviation":"CM"},""" +
                 """"stats":[{"name":"totalGoals","value":0.0},{"name":"goalAssists","abbreviation":"A","value":${if (n == assister) "2.0" else "0.0"}}]}"""
         }
         val json = """{
