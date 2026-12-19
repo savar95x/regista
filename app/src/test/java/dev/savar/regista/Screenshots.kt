@@ -19,6 +19,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.unit.dp
 import java.io.File
 import java.time.LocalDate
@@ -263,10 +265,13 @@ class Screenshots {
 
     @Test fun seasonBig() {
         seedSeason()
+        // The page laid out taller than the screen, then moved up so "This season" is in view.
         shot("season_big_dark", ThemeMode.DARK) {
-            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.offset(y = (-520).dp)) {
-                RegistaRoot(null, {}, preview = true, startTab = Tab.FOLLOWING, startBig = true, previewHealth = healthy)
-            }
+            androidx.compose.foundation.layout.Box(
+                androidx.compose.ui.Modifier.offset(y = (-1250).dp)
+                    .wrapContentHeight(androidx.compose.ui.Alignment.Top, unbounded = true)
+                    .requiredHeight(2400.dp),
+            ) { BigSettingsPage(onBack = {}, onAddBig = {}) }
         }
     }
 }
