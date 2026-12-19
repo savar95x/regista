@@ -16,6 +16,10 @@ data class Settings(
     val bigMatchesOn: Boolean = true,
     val derbiesOn: Boolean = true,
     val knockoutsOn: Boolean = true,
+    /** Six-pointers near the top of a big league, and its top 4 counting as big. */
+    val tableOn: Boolean = true,
+    /** Matches of clubs well above last season's finish. */
+    val inFormOn: Boolean = true,
     val eloTopN: Int = 20,
     val nationTopN: Int = 15,
     val lookAheadDays: Int = 14,
@@ -24,6 +28,7 @@ data class Settings(
     fun toJson(): JSONObject = JSONObject()
         .put("leadDay", leadDay).put("leadHour", leadHour).put("leadFive", leadFive)
         .put("bigMatchesOn", bigMatchesOn).put("derbiesOn", derbiesOn).put("knockoutsOn", knockoutsOn)
+        .put("tableOn", tableOn).put("inFormOn", inFormOn)
         .put("eloTopN", eloTopN).put("nationTopN", nationTopN).put("lookAheadDays", lookAheadDays).put("fdToken", fdToken)
 
     companion object {
@@ -37,6 +42,8 @@ data class Settings(
                 bigMatchesOn = o.optBoolean("bigMatchesOn", d.bigMatchesOn),
                 derbiesOn = o.optBoolean("derbiesOn", d.derbiesOn),
                 knockoutsOn = o.optBoolean("knockoutsOn", d.knockoutsOn),
+                tableOn = o.optBoolean("tableOn", d.tableOn),
+                inFormOn = o.optBoolean("inFormOn", d.inFormOn),
                 eloTopN = o.optInt("eloTopN", d.eloTopN),
                 nationTopN = o.optInt("nationTopN", d.nationTopN),
                 lookAheadDays = o.optInt("lookAheadDays", d.lookAheadDays).coerceIn(7, 56),
@@ -68,6 +75,9 @@ object Store {
     /** National-team ranks (eloratings.net), or the built-in snapshot until the first fetch succeeds. */
     var nationRanks by mutableStateOf(Elo.NATIONS_FALLBACK); private set
     var nationAt = 0L; private set
+    /** Big-five league tables (this season and last), for the six-pointer, top-4 and in-form rules. */
+    var tables by mutableStateOf<Map<String, LeagueTable>>(emptyMap()); private set
+    var tablesAt = 0L; private set
     var sync by mutableStateOf(SyncState()); private set
     var syncing by mutableStateOf(false)
     var catalogAt = 0L; private set
@@ -93,6 +103,7 @@ object Store {
         catalogAt = p.getLong("catalogAt", 0)
         eloAt = p.getLong("eloAt", 0)
         nationAt = p.getLong("nationAt", 0)
+        tablesAt = p.getLong("tablesAt", 0)
         Drive.load(app)
         runCatching {
             val o = JSONObject(file("elo_nations.json").readText())
@@ -104,6 +115,7 @@ object Store {
             val o = JSONObject(file("league_teams.json").readText())
             o.keys().asSequence().associateWith { o.optJSONArray(it).mapObjects(Team::fromJson) }
         }.getOrDefault(emptyMap())
+        tables = readArr("tables.json").mapObjects(LeagueTable::fromJson).associateBy { it.slug }
         eloRanks = runCatching {
             val o = JSONObject(file("elo.json").readText())
             o.keys().asSequence().associateWith { o.getInt(it) }
@@ -124,7 +136,7 @@ object Store {
     @Volatile private var upNextCache: Triple<List<Any?>, Long, List<Pair<Match, List<Reason>>>>? = null
 
     fun config(): RuleConfig {
-        val inputs = listOf(follows, leagues, bigTeams, settings, eloRanks, nationRanks, muted)
+        val inputs = listOf(follows, leagues, bigTeams, settings, eloRanks, nationRanks, muted, tables)
         cfgCache?.let { (k, v) -> if (k.size == inputs.size && k.indices.all { k[it] === inputs[it] }) return v }
         return RuleConfig(
             follows = follows,
@@ -138,6 +150,9 @@ object Store {
             nationTopN = settings.nationTopN,
             nationRanks = nationRanks,
             muted = muted,
+            tableOn = settings.tableOn,
+            inFormOn = settings.inFormOn,
+            tables = tables,
         ).also { cfgCache = inputs to it }
     }
 
@@ -349,6 +364,13 @@ object Store {
         prefs().edit().putLong("nationAt", nationAt).apply()
     }
 
+    fun saveTables(t: Map<String, LeagueTable>) {
+        tables = t
+        tablesAt = System.currentTimeMillis()
+        writeAtomic("tables.json", t.values.toList().toJsonArray { it.toJson() }.toString())
+        prefs().edit().putLong("tablesAt", tablesAt).apply()
+    }
+
     fun saveElo(ranks: Map<String, Int>) {
         eloRanks = ranks
         eloAt = System.currentTimeMillis()
@@ -407,7 +429,9 @@ object Store {
         catalog: List<Team> = emptyList(),
         settings: Settings = Settings(),
         sync: SyncState = SyncState(),
+        tables: Map<String, LeagueTable> = emptyMap(),
     ) {
+        this.tables = tables
         this.matches = matches
         this.follows = follows
         this.leagues = leagues

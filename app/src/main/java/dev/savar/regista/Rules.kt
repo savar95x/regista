@@ -28,6 +28,16 @@ sealed interface Reason {
     data object BigMatch : Reason {
         override val label get() = "Big match"
     }
+
+    /** Two clubs close together in the fight for the top 4 of their league ([Rules.sixPointer]). */
+    data class SixPointer(val homeRank: Int, val awayRank: Int) : Reason {
+        override val label get() = "Six-pointer · ${ordinal(homeRank)} v ${ordinal(awayRank)}"
+    }
+
+    /** A club well above last season's finish, against a big, in-form or top-4-chasing club ([Rules.inForm]). */
+    data class InForm(val team: Team, val rank: Int) : Reason {
+        override val label get() = "${team.short} in form · ${ordinal(rank)}"
+    }
 }
 
 /** Everything the rules need, gathered from [Store] (kept plain so it can be unit-tested). */
@@ -43,7 +53,13 @@ data class RuleConfig(
     val nationTopN: Int = 0,
     val nationRanks: Map<String, Int> = emptyMap(),
     val muted: Set<String> = emptySet(),
+    /** Six-pointers, and the top 4 of each big league counting as big. */
+    val tableOn: Boolean = true,
+    /** Matches of clubs well above last season's finish. */
+    val inFormOn: Boolean = true,
+    val tables: Map<String, LeagueTable> = emptyMap(),
 ) {
+    internal val spots: Tables.Index by lazy { Tables.Index(tables) }
     internal val bigKeys: Set<String> by lazy { bigTeams.mapTo(HashSet()) { it.key } }
     internal val bigIds: Set<String> by lazy { bigTeams.mapNotNullTo(HashSet()) { it.id.ifEmpty { null } } }
     internal val followById: Map<String, Follow> by lazy { follows.filter { it.team.id.isNotEmpty() }.associateBy { it.team.id } }
@@ -130,12 +146,46 @@ object Rules {
 
     fun isBig(t: Team, cfg: RuleConfig): Boolean {
         if (t.id in cfg.bigIds || t.key in cfg.bigKeys) return true
+        // In the Champions League places of a big league right now (Roma 4th in Serie A).
+        if (cfg.tableOn && cfg.spots.of(t)?.topFour == true) return true
         val (n, ranks) = if (t.nation) cfg.nationTopN to cfg.nationRanks else cfg.eloTopN to cfg.eloRanks
         if (n > 0) {
             val rank = Elo.rankOf(t, ranks)
             if (rank != null && rank <= n) return true
         }
         return false
+    }
+
+    /**
+     * A league match between two clubs in the fight for the top 4 (in it, or within [Tables.RACE_GAP] points of
+     * 4th) that are within [Tables.CLOSE_GAP] points of each other. Goes by points, so it adjusts as the table
+     * spreads out. Null when it isn't one.
+     */
+    fun sixPointer(m: Match, cfg: RuleConfig): Reason.SixPointer? {
+        if (!cfg.tableOn || m.comp !in Tables.leagues) return null
+        val h = cfg.spots.of(m.home) ?: return null
+        val a = cfg.spots.of(m.away) ?: return null
+        if (h.league != m.comp || a.league != m.comp) return null
+        if (!h.inRace || !a.inRace || kotlin.math.abs(h.points - a.points) > Tables.CLOSE_GAP) return null
+        return Reason.SixPointer(h.rank, a.rank)
+    }
+
+    /**
+     * A club in form (at least [Tables.FORM_CLIMB] places above last season's finish, and in the top
+     * [Tables.FORM_MAX_RANK]) playing another in-form club, a big club, or a club in the top-4 race. Any
+     * competition. Null when it isn't one.
+     */
+    fun inForm(m: Match, cfg: RuleConfig): Reason.InForm? {
+        if (!cfg.inFormOn) return null
+        val h = cfg.spots.of(m.home)
+        val a = cfg.spots.of(m.away)
+        fun worthy(t: Team, s: Spot?) = s?.inForm == true || s?.inRace == true || isBig(t, cfg)
+        val pick = when {
+            h?.inForm == true && worthy(m.away, a) -> m.home to h
+            a?.inForm == true && worthy(m.home, h) -> m.away to a
+            else -> return null
+        }
+        return Reason.InForm(pick.first, pick.second.rank)
     }
 
     /**
@@ -148,13 +198,15 @@ object Rules {
         val derby = if (cfg.derbiesOn) derbyName(m) else null
         val knockout = if (cfg.knockoutsOn) knockoutLabel(m) else null
         val bothBig = isBig(m.home, cfg) && isBig(m.away, cfg)
+        val six = sixPointer(m, cfg)
+        val form = inForm(m, cfg)
 
         for (side in listOf(m.home, m.away)) {
             val f = cfg.followById[side.id] ?: cfg.followByKey[side.key] ?: continue
             val opponent = if (side === m.home) m.away else m.home
             when (f.mode) {
                 FollowMode.ALL -> out += Reason.Following(f.team)
-                FollowMode.BIG -> if (isBig(opponent, cfg) || derby != null || knockout != null) out += Reason.BigGame(f.team)
+                FollowMode.BIG -> if (isBig(opponent, cfg) || derby != null || knockout != null || six != null || form != null) out += Reason.BigGame(f.team)
             }
         }
         if (m.comp in cfg.leagues && out.none { it is Reason.Following }) {
@@ -163,10 +215,13 @@ object Rules {
         if (cfg.bigMatchesOn || out.isNotEmpty()) {
             if (derby != null) out += Reason.Derby(derby)
             if (knockout != null) out += Reason.Knockout(knockout)
-            if (cfg.bigMatchesOn && bothBig && derby == null && knockout == null) out += Reason.BigMatch
         }
+        // Most specific first: a six-pointer or an in-form club says more than "Big match".
+        if (six != null) out += six
+        if (form != null) out += form
+        if (cfg.bigMatchesOn && bothBig && derby == null && knockout == null) out += Reason.BigMatch
         // A derby or knockout alone only counts when big matches are on; with them off it's just a label.
-        if (!cfg.bigMatchesOn && out.none { it is Reason.Following || it is Reason.League || it is Reason.BigGame }) return emptyList()
+        if (!cfg.bigMatchesOn && out.none { it is Reason.Following || it is Reason.League || it is Reason.BigGame || it is Reason.SixPointer || it is Reason.InForm }) return emptyList()
         return out
     }
 

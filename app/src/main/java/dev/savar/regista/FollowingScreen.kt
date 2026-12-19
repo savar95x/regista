@@ -30,6 +30,8 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Leaderboard
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
@@ -140,6 +142,28 @@ fun FollowingScreen(onSearch: () -> Unit, onBigSettings: () -> Unit, onLeagues: 
                         summary = "Reminders for the biggest games, whoever's playing",
                     ) { on -> Store.updateSettings(ctx) { it.copy(bigMatchesOn = on) } }
                 }
+                item {
+                    SwitchRow(
+                        "Top of the table",
+                        checked = Store.settings.tableOn,
+                        icon = Icons.Rounded.Leaderboard,
+                        summary = "Six-pointers in the race for the top 4, and the top 4 count as big",
+                    ) { on ->
+                        Store.updateSettings(ctx) { it.copy(tableOn = on) }
+                        if (on && Store.tables.isEmpty()) Sync.syncNow(ctx)
+                    }
+                }
+                item {
+                    SwitchRow(
+                        "In-form clubs",
+                        checked = Store.settings.inFormOn,
+                        icon = Icons.AutoMirrored.Rounded.TrendingUp,
+                        summary = "Clubs far above last season's finish, against big or top-4 clubs",
+                    ) { on ->
+                        Store.updateSettings(ctx) { it.copy(inFormOn = on) }
+                        if (on && Store.tables.isEmpty()) Sync.syncNow(ctx)
+                    }
+                }
                 item { NavRow(Icons.Rounded.Tune, "What counts as big", bigSummary(), onBigSettings) }
             }
         }
@@ -154,6 +178,7 @@ private fun bigSummary(): String {
     if (s.nationTopN > 0) parts += "top ${s.nationTopN} nations"
     if (s.derbiesOn) parts += "derbies"
     if (s.knockoutsOn) parts += "late knockouts"
+    if (s.tableOn) parts += "top 4s"
     return parts.joinToString(", ")
 }
 
@@ -272,7 +297,7 @@ fun BigSettingsPage(onBack: () -> Unit, onAddBig: () -> Unit) {
     Page("What counts as big", onBack = onBack) { pad ->
     Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
         Text(
-            "A match is big when both teams are big, it's a derby, or it's late in a knockout. A team is big if it's on your list below or among the strongest right now.",
+            "A match is big when both teams are big, it's a derby, or it's late in a knockout. A team is big if it's on your list below, among the strongest right now, or in the top 4 of a big league.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
@@ -317,6 +342,17 @@ fun BigSettingsPage(onBack: () -> Unit, onAddBig: () -> Unit) {
                         ranks = Store.nationRanks,
                         nation = true,
                     ) { n -> Store.updateSettings(ctx) { it.copy(nationTopN = n) } }
+                }
+            }
+            if (s.tableOn || s.inFormOn) Group("This season") {
+                val idx = Tables.Index(Store.tables)
+                val byId = Store.catalog.filter { !it.nation }.associateBy { it.id }
+                val tables = Tables.leagues.mapNotNull { Store.tables[it] }
+                if (tables.isEmpty()) {
+                    item { Pad { Text("League tables load on the next update", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+                }
+                tables.forEach { t ->
+                    item { SeasonRow(t, idx, byId, s.tableOn, s.inFormOn) }
                 }
             }
             Group("Big teams") {
@@ -547,6 +583,60 @@ private fun PlayerResult(p: PlayerHit) {
                     val following = Store.isFollowing(t)
                     Chip(selected = following, onClick = { if (following) Store.unfollow(ctx, t) else Store.follow(ctx, t) }) {
                         Text(t.short)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** One league this season: its top 4 (big while they're there) and its in-form clubs, as chips. */
+@Composable
+private fun SeasonRow(t: LeagueTable, idx: Tables.Index, byId: Map<String, Team>, tableOn: Boolean, inFormOn: Boolean) {
+    fun team(r: TableRow) = byId[r.teamId] ?: Team(r.teamId, r.name)
+    val settled = (t.rows.firstOrNull()?.played ?: 0) >= Tables.MIN_PLAYED
+    val top = if (tableOn) t.rows.take(4) else emptyList()
+    val form = if (inFormOn) t.rows.filter { idx.of(team(it))?.inForm == true } else emptyList()
+    val lastById = t.last.associate { it.teamId to it.rank }
+    Pad {
+        Text(Comps.name(t.slug), style = MaterialTheme.typography.bodyLarge)
+        if (!settled) {
+            Text("Counts from matchday ${Tables.MIN_PLAYED}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            return@Pad
+        }
+        Text(
+            buildString {
+                if (tableOn) append("Top 4 count as big")
+                if (inFormOn) {
+                    if (isNotEmpty()) append(" · ")
+                    append(if (form.isEmpty()) "nobody in form" else "in form: well above last season")
+                }
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(8.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            (top + form).distinctBy { it.teamId }.forEach { r ->
+                val last = lastById[r.teamId]
+                val note = when {
+                    r in top -> ordinal(r.rank)
+                    last != null -> "${ordinal(r.rank)}, was ${ordinal(last)}"
+                    else -> "${ordinal(r.rank)}, came up"
+                }
+                val hot = r in form
+                Surface(
+                    color = if (hot) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+                    shape = RoundedCornerShape(50),
+                ) {
+                    Row(Modifier.padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Crest(team(r), 22.dp)
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            "${team(r).short}  $note",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (hot) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                        )
                     }
                 }
             }
