@@ -341,4 +341,102 @@ class RulesTest {
         assertEquals((11..31).map { "202612$it" }, Espn.days("202612", from, to))
         assertEquals(listOf("20270101"), Espn.days("202701", from, to))
     }
+
+    // ---- league tables (Serie A on Dec 18, 2026, and how 2025-26 ended)
+
+    private fun row(id: String, name: String, rank: Int, pts: Int, played: Int = 15) = TableRow(id, Names.canonical(name), name, rank, pts, played)
+    private val serieA = LeagueTable(
+        Comps.SERIE_A, 2026,
+        listOf(
+            row("112", "Lazio", 1, 39), row("110", "Internazionale", 2, 34), row("103", "AC Milan", 3, 34),
+            row("104", "AS Roma", 4, 33), row("2572", "Como", 5, 32), row("4057", "Frosinone", 6, 27),
+            row("111", "Juventus", 7, 24), row("107", "Bologna", 8, 22), row("3263", "Genoa", 15, 14),
+        ),
+        2025,
+        listOf(
+            row("110", "Internazionale", 1, 87, 38), row("114", "Napoli", 2, 76, 38), row("104", "AS Roma", 3, 73, 38),
+            row("2572", "Como", 4, 71, 38), row("103", "AC Milan", 5, 70, 38), row("111", "Juventus", 6, 69, 38),
+            row("107", "Bologna", 8, 56, 38), row("112", "Lazio", 9, 54, 38), row("3263", "Genoa", 16, 41, 38),
+        ) + (10..20).filter { it != 16 }.map { row("x$it", "Club $it", it, 50 - it, 38) }, // the rest of a 20-club table
+    )
+    private val lazio = t("112", "Lazio")
+    private val roma = t("104", "AS Roma")
+    private val juve = t("111", "Juventus")
+    private val milan = t("103", "AC Milan")
+    private val frosinone = t("4057", "Frosinone")
+    private val bologna = t("107", "Bologna")
+    private val tables = cfg.copy(tables = mapOf(Comps.SERIE_A to serieA))
+
+    @Test fun juveRomaIsBig_romaInTopFour() {
+        assertEquals(listOf(Reason.BigMatch), Rules.reasons(m(juve, roma, Comps.SERIE_A), tables))
+        // Without the table rule Roma isn't big, as before.
+        assertTrue(Rules.reasons(m(juve, roma, Comps.SERIE_A), tables.copy(tableOn = false, inFormOn = false)).isEmpty())
+    }
+
+    @Test fun sixPointerByPoints() {
+        // Roma 4th on 33 v Como 5th on 32.
+        assertEquals(Reason.SixPointer(4, 5), Rules.reasons(m(roma, como, Comps.SERIE_A), tables).first())
+        // Lazio 1st on 39 v Como on 32: both in the race but 7 points apart, and Como isn't big or in form.
+        assertTrue(Rules.reasons(m(lazio, como, Comps.SERIE_A), tables.copy(inFormOn = false)).isEmpty())
+        // A six-pointer is a league match: the same clubs in a cup don't count as one.
+        assertNull(Rules.sixPointer(m(roma, como, Comps.COPPA_ITALIA), tables))
+        assertTrue(Rules.reasons(m(roma, como, Comps.SERIE_A), tables.copy(tableOn = false, inFormOn = false)).isEmpty())
+    }
+
+    @Test fun premierLeagueRace() {
+        val names = listOf("Arsenal", "Manchester City", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L")
+        val pts = listOf(34, 28, 27, 26, 25, 25, 25, 25, 24, 23, 19, 15)
+        val pl = LeagueTable(Comps.EPL, 2026, names.mapIndexed { i, n -> row("pl$i", n, i + 1, pts[i]) })
+        val c = cfg.copy(tables = mapOf(Comps.EPL to pl), inFormOn = false, bigTeams = emptyList())
+        fun team(i: Int) = t("pl$i", names[i])
+        // 5th v 8th, both on 25.
+        assertEquals(listOf(Reason.SixPointer(5, 8)), Rules.reasons(m(team(4), team(7)), c))
+        // Arsenal v 10th: 11 points apart.
+        assertNull(Rules.sixPointer(m(team(0), team(9)), c))
+        // 10th on 23 is still in the race (4th on 26), 11th on 19 isn't.
+        assertNotNull(Rules.sixPointer(m(team(9), team(8)), c))
+        assertNull(Rules.sixPointer(m(team(10), team(9)), c))
+    }
+
+    @Test fun inFormClubs() {
+        // Lazio 1st, 9th last season; Frosinone 6th, came up.
+        assertEquals(Reason.InForm(lazio, 1), Rules.inForm(m(lazio, frosinone, Comps.SERIE_A), tables))
+        assertEquals(Reason.InForm(frosinone, 6), Rules.inForm(m(frosinone, juve, Comps.SERIE_A), tables))
+        // In form v a club in the top-4 race counts too: Lazio v Como.
+        assertEquals(Reason.InForm(lazio, 1), Rules.reasons(m(lazio, como, Comps.SERIE_A), tables).first())
+        // Milan are 3rd but were 5th: not a surprise.
+        assertNull(Rules.inForm(m(milan, bologna, Comps.SERIE_A), tables))
+        // An in-form club against nobody special doesn't count.
+        assertNull(Rules.inForm(m(frosinone, genoa, Comps.SERIE_A), tables))
+        // Any competition: Lazio v Liverpool in the Champions League.
+        assertEquals(Reason.InForm(lazio, 1), Rules.inForm(m(lazio, liverpool, Comps.UCL), tables))
+        assertNull(Rules.inForm(m(lazio, frosinone, Comps.SERIE_A), tables.copy(inFormOn = false)))
+    }
+
+    @Test fun tooEarlyInTheSeason() {
+        val early = serieA.copy(rows = serieA.rows.map { it.copy(played = 3) })
+        val c = cfg.copy(tables = mapOf(Comps.SERIE_A to early))
+        assertTrue(Rules.reasons(m(roma, como, Comps.SERIE_A), c).isEmpty())
+        assertTrue(Rules.reasons(m(juve, roma, Comps.SERIE_A), c).isEmpty())
+    }
+
+    @Test fun bigGamesOnlyFollowIncludesSixPointers() {
+        val c = tables.copy(follows = listOf(Follow(como, FollowMode.BIG)), bigMatchesOn = false, inFormOn = false)
+        assertEquals(Reason.BigGame(como), Rules.reasons(m(roma, como, Comps.SERIE_A), c).first())
+        assertTrue(Rules.reasons(m(como, genoa, Comps.SERIE_A), c).isEmpty())
+    }
+
+    @Test fun standingsParse() {
+        val json = """{"children":[{"name":"2026-2027 Italian Serie A","standings":{"season":2026,"entries":[
+            {"team":{"id":"104","displayName":"AS Roma"},"stats":[{"name":"gamesPlayed","value":15},{"name":"points","value":33},{"name":"rank","value":4}]},
+            {"team":{"id":"112","displayName":"Lazio"},"stats":[{"name":"gamesPlayed","value":15},{"name":"points","value":39},{"name":"rank","value":1}]}
+        ]}}]}"""
+        val (season, rows) = Tables.parse(json)
+        assertEquals(2026, season)
+        assertEquals(listOf("112", "104"), rows.map { it.teamId })
+        assertEquals(33, rows[1].points)
+        assertEquals(Names.canonical("AS Roma"), rows[1].key)
+        val back = LeagueTable.fromJson(serieA.toJson())
+        assertEquals(serieA, back)
+    }
 }

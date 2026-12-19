@@ -28,6 +28,8 @@ follow and the big games you'd hate to miss, even between teams you don't follow
 **Big matches**
 - Both teams big, derbies and rivalries, or late knockout rounds, whoever's playing
 - "Big" is a list you can edit (Real Madrid, Liverpool, Spain…), plus optionally Europe's top 10–50 clubs by [Elo](http://clubelo.com)
+- Top of the table: the top 4 of each big league count as big, and six-pointers between clubs close together in the race for the top 4
+- In-form clubs: clubs far above last season's finish, against big, in-form or top-4 clubs
 
 **Reminders**
 - 1 day, 1 hour and 5 minutes before, each on or off; one notification per match, so the badge counts matches

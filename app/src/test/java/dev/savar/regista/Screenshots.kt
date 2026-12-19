@@ -221,4 +221,52 @@ class Screenshots {
     @Test fun matchUpcoming() { seed(); shot("match_upcoming_dark", ThemeMode.DARK) { RegistaRoot(null, {}, preview = true, startMatch = "3", previewHealth = healthy) } }
 
     @Test fun matchShootout() { seed(); TeamSheets.state["9"] = TeamSheets.State.None; shot("match_shootout_light", ThemeMode.LIGHT) { RegistaRoot(null, {}, preview = true, startTab = Tab.RESULTS, startMatch = "9", previewHealth = healthy) } }
+
+    // ---- this season's tables: six-pointers, top 4 as big, in-form clubs (Serie A, Dec 18 2026)
+
+    private val lazio = t("112", "Lazio", abbr = "LAZ")
+    private val roma = t("104", "AS Roma", "Roma", "ROM")
+    private val juve = t("111", "Juventus", abbr = "JUV")
+    private val milan = t("103", "AC Milan", "Milan", "MIL")
+    private val frosinone = t("4057", "Frosinone", abbr = "FRO")
+
+    private fun seedSeason() {
+        Crests.offline = true
+        fun r(team: Team, rank: Int, pts: Int, played: Int = 15) = TableRow(team.id, team.key, team.name, rank, pts, played)
+        val filler = (9..20).map { TableRow("x$it", "club $it", "Club $it", it, 22 - it, 15) }
+        val serieA = LeagueTable(
+            Comps.SERIE_A, 2026,
+            listOf(r(lazio, 1, 39), r(inter, 2, 34), r(milan, 3, 34), r(roma, 4, 33), r(como, 5, 32), r(frosinone, 6, 27), r(juve, 7, 24),
+                TableRow("107", "bologna", "Bologna", 8, 22, 15)) + filler,
+            2025,
+            listOf(r(inter, 1, 87, 38), TableRow("114", "napoli", "Napoli", 2, 76, 38), r(roma, 3, 73, 38), r(como, 4, 71, 38),
+                r(milan, 5, 70, 38), r(juve, 6, 69, 38), TableRow("107", "bologna", "Bologna", 8, 56, 38), r(lazio, 9, 54, 38)) +
+                (10..20).map { TableRow("y$it", "old $it", "Old $it", it, 60 - it, 38) },
+        )
+        Store.seed(
+            matches = listOf(
+                Match("s1", Comps.SERIE_A, "Serie A", at(0, 1, 30), juve, roma, venue = "Allianz Stadium"),
+                Match("s2", Comps.SERIE_A, "Serie A", at(1, 19, 30), lazio, frosinone),
+                Match("s3", Comps.SERIE_A, "Serie A", at(2, 23, 0), roma, como),
+                Match("s4", Comps.SERIE_A, "Serie A", at(3, 1, 15), milan, lazio),
+            ),
+            catalog = listOf(lazio, roma, juve, milan, frosinone, como, inter),
+            sync = SyncState(System.currentTimeMillis() - 12 * 60_000L, "ESPN", null, 214),
+            tables = mapOf(Comps.SERIE_A to serieA),
+        )
+        Store.attach(ctx)
+    }
+
+    @Test fun seasonUpNext() { seedSeason(); shot("season_upnext_dark", ThemeMode.DARK) { RegistaRoot(null, {}, preview = true, previewHealth = healthy) } }
+
+    @Test fun seasonFollowing() { seedSeason(); shot("season_following_light", ThemeMode.LIGHT) { RegistaRoot(null, {}, preview = true, startTab = Tab.FOLLOWING, previewHealth = healthy) } }
+
+    @Test fun seasonBig() {
+        seedSeason()
+        shot("season_big_dark", ThemeMode.DARK) {
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.offset(y = (-900).dp)) {
+                RegistaRoot(null, {}, preview = true, startTab = Tab.FOLLOWING, startBig = true, previewHealth = healthy)
+            }
+        }
+    }
 }

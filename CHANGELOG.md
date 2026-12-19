@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.9.22] - 2026-12-19
+- **Top of the table**: Regista now reads the Premier League, LaLiga, Serie A, Bundesliga and Ligue 1 tables. A club in the top 4 counts as big while it's there, so Juventus v Roma (4th) is a Big match. Two clubs in the race for the top 4 (in it, or within 3 points of 4th) who are within 3 points of each other get a "Six-pointer" reminder, like "Six-pointer · 4th v 5th". It goes by points, not places, so it adjusts as the table spreads out.
+- **In-form clubs**: a club at least 5 places above where it finished last season, and in the top 8 now (Lazio 1st after 9th, a promoted club in 6th), gets a reminder when it plays a big club, another in-form club or a club in the top-4 race, in any competition ("Lazio in form · 1st").
+- Both are new switches under Following → Big matches. "What counts as big" shows each league's top 4 and in-form clubs. "Big games only" follows include six-pointers and in-form matches too. Tables only count from each club's 6th match of the season.
+
 ## [0.9.21] - 2026-12-18
 - **Assists**: a finished match's line-ups now mark who set up the goals, with an "A" on the player's disc on the pitch (or next to their name on the bench), and the scorers list shows the assist under each goal. They come from ESPN's match summary; a match ESPN has no assists for just shows the scorers as before.
 

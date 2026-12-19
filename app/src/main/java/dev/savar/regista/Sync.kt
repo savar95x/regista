@@ -115,6 +115,11 @@ object Sync {
             if (s.eloTopN > 0 && (Store.eloRanks.isEmpty() || now - Store.eloAt > 86_400_000L)) {
                 runCatching { Elo.fetch() }.getOrNull()?.let { ranks -> withContext(Dispatchers.Main) { Store.saveElo(ranks) } }
             }
+            // League tables: every few hours (they move after each matchday). Last season's comes once a season.
+            if ((s.tableOn || s.inFormOn) && (Store.tables.isEmpty() || now - Store.tablesAt > 3 * 3_600_000L)) {
+                runCatching { Tables.fetch(Store.tables) }.getOrNull()?.takeIf { it.isNotEmpty() }
+                    ?.let { t -> withContext(Dispatchers.Main) { Store.saveTables(t) } }
+            }
             // National teams: weekly is plenty (they play a few times a year). Keeps the snapshot on failure.
             if (s.nationTopN > 0 && now - Store.nationAt > 7 * 86_400_000L) {
                 runCatching { Elo.fetchNations() }.getOrNull()?.let { ranks -> withContext(Dispatchers.Main) { Store.saveNationElo(ranks) } }
