@@ -45,6 +45,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -181,14 +188,25 @@ fun RegistaRoot(
             start(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
     }
 
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val undo: (String, () -> Unit) -> Unit = { message, revert ->
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            if (snackbar.showSnackbar(message, "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) revert()
+        }
+    }
+
     val onSubPage = tab == Tab.FOLLOWING && subPages.isNotEmpty()
     BackHandler(enabled = onSubPage) { pop() }
     BackHandler(enabled = !onSubPage && tab != Tab.UP_NEXT) { tab = Tab.UP_NEXT }
     BackHandler(enabled = settingsOpen) { settingsOpen = false }
     BackHandler(enabled = matchOpen != null) { matchOpen = null } // registered last, so it goes first
 
+    CompositionLocalProvider(LocalUndo provides undo) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
+        snackbarHost = { SnackbarHost(snackbar) },
         // No top inset: each page's top bar draws behind the status bar, so they share a colour.
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
         bottomBar = {
@@ -255,6 +273,7 @@ fun RegistaRoot(
                         onLeagues = { push("leagues") },
                         onLeague = { push("league:$it") },
                         onSettings = openSettings,
+                        onOpenMatch = openMatchPage,
                     )
                     "big" -> BigSettingsPage(onBack = { pop() }, onAddBig = { search = SearchPurpose.BIG })
                     "leagues" -> LeaguesPage(onBack = { pop() }, onOpen = { push("league:$it") })
@@ -268,6 +287,7 @@ fun RegistaRoot(
     }
 
     search?.let { purpose -> TeamSearchSheet(purpose) { search = null } }
+    }
 
     // A tap on a reminder opens that match's page, over Up next.
     androidx.compose.runtime.LaunchedEffect(openMatch) {

@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 
 package dev.savar.regista
 
@@ -56,6 +56,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import android.content.Context
+import android.content.Intent
+import android.provider.CalendarContract
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.contentDescription
@@ -166,6 +172,14 @@ private fun FaceOffTeam(t: Team, won: Boolean?, modifier: Modifier) {
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+        Spacer(Modifier.height(6.dp))
+        // Follow straight from a match you found through big matches or a league; tap again to unfollow.
+        val ctx = LocalContext.current
+        val follow = Store.follows.firstOrNull { (it.team.id.isNotEmpty() && it.team.id == t.id) || it.team.key == t.key }
+        Chip(
+            selected = follow != null,
+            onClick = { if (follow != null) Store.unfollow(ctx, follow.team) else Store.follow(ctx, t) },
+        ) { Text(if (follow != null) "Following" else "Follow") }
     }
 }
 
@@ -283,10 +297,23 @@ private fun About(m: Match, reasons: List<Reason>) {
                 }
             }
         }
-        FilledTonalButton(onClick = { searchMatch(ctx, m) }, modifier = Modifier.padding(top = 16.dp)) {
-            Icon(Icons.Rounded.Search, null, Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Search on Google")
+        FlowRow(
+            Modifier.fillMaxWidth().padding(top = 16.dp, start = 16.dp, end = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (!m.hasScore && !m.timeTbd && m.status == Status.SCHEDULED && m.kickoff > System.currentTimeMillis()) {
+                FilledTonalButton(onClick = { addToCalendar(ctx, m) }) {
+                    Icon(Icons.Rounded.EventAvailable, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Add to calendar")
+                }
+            }
+            FilledTonalButton(onClick = { searchMatch(ctx, m) }) {
+                Icon(Icons.Rounded.Search, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Search on Google")
+            }
         }
     }
 }
@@ -633,4 +660,17 @@ private fun PlayerList(players: List<Player>, events: List<MatchEvent>, assists:
 internal fun sameName(event: String, player: String): Boolean {
     fun last(s: String) = Names.norm(s.trim().substringAfterLast(' ').substringAfterLast('.'))
     return event.isNotBlank() && player.isNotBlank() && (Names.norm(event) == Names.norm(player) || last(event) == last(player))
+}
+
+/** Opens the calendar app's new-event screen, pre-filled; nothing is written without the user saving it. */
+private fun addToCalendar(ctx: Context, m: Match) {
+    val intent = Intent(Intent.ACTION_INSERT)
+        .setData(CalendarContract.Events.CONTENT_URI)
+        .putExtra(CalendarContract.Events.TITLE, "${m.home.name} vs ${m.away.name}")
+        .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, m.kickoff)
+        .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, m.kickoff + 2 * 3_600_000L)
+        .putExtra(CalendarContract.Events.EVENT_LOCATION, m.venue)
+        .putExtra(CalendarContract.Events.DESCRIPTION, listOfNotNull(m.compName, m.stage.takeIf { it.isNotBlank() }).joinToString(" · "))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { ctx.startActivity(intent) }
 }

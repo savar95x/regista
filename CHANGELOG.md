@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.24] - 2026-12-19
+- Following: each team shows its next match; tap the team to open its match page.
+- Unfollowing a team can be undone from the snackbar.
+- Match page: Follow either team with one tap, and Add to calendar (opens your calendar app, pre-filled).
+- Up next: tap the "Next reminder" line to open that match.
+- "Big games only" teams now read "Big game for Como" instead of "Como · big game".
+- If the first fetch fails, there's a Try again button instead of an endless spinner.
+
 ## [0.9.23] - 2026-12-19
 - The league tables now load as soon as you open the app, without waiting for the next fixtures update, so six-pointers, the top 4 and in-form clubs (Juventus v Roma) show straight after updating.
 - Bench players no longer show "DF" next to their name: ESPN lists the whole bench as substitutes, with no position.

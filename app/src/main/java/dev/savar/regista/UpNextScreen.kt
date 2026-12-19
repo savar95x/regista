@@ -106,7 +106,7 @@ fun UpNextScreen(
                 // the top of a lazy list can misplace the rows after a fling.
                 Column {
                     ReloadingBar()
-                    NextReminderLine(now)
+                    NextReminderLine(now, onOpenMatch)
                     UpdateCard(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 }
             }
@@ -154,19 +154,36 @@ fun UpNextScreen(
 }
 
 @Composable
-private fun NextReminderLine(now: Long) {
+private fun NextReminderLine(now: Long, onOpen: (String) -> Unit) {
     val next = remember(Store.matches, Store.settings, Store.muted, Store.follows, Store.leagues, Store.bigTeams, now) { Reminders.plan(now).firstOrNull() }
     val text = when {
         next != null -> "Next reminder ${Fmt.until(next.third, now)} · ${next.first.home.short} vs ${next.first.away.short}"
         Store.follows.isEmpty() && !Store.settings.bigMatchesOn -> "Follow teams to get reminders"
         else -> "No reminders scheduled"
     }
-    Text(
-        text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
-    )
+    // Tapping the line opens the match it's about.
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .then(if (next != null) Modifier.clickable { onOpen(next.first.id) } else Modifier)
+            .padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            if (next != null) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsOff,
+            contentDescription = null,
+            tint = if (next != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 @Composable
@@ -333,8 +350,19 @@ private fun Loading() {
         Spacer(Modifier.height(16.dp))
         Text("Fetching fixtures…", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Store.sync.error?.let {
+            val ctx = LocalContext.current
             Spacer(Modifier.height(8.dp))
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            Text(
+                it,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 32.dp),
+            )
+            if (!Store.syncing) {
+                Spacer(Modifier.height(16.dp))
+                FilledTonalButton(onClick = { Sync.syncNow(ctx) }) { Text("Try again") }
+            }
         }
     }
 }
