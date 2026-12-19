@@ -2,9 +2,9 @@
 // { id, name, short, abbr, logo, nation }; follows are { team, mode: 'ALL' | 'BIG' }; leagues are competition slugs
 // followed whole.
 
-import { canonical, norm } from './names.js?v=6';
-import { C, shortName, order } from './comps.js?v=6';
-import * as Tables from './tables.js?v=6';
+import { canonical, norm } from './names.js?v=7';
+import { C, shortName, order } from './comps.js?v=7';
+import * as Tables from './tables.js?v=7';
 
 export const key = (t) => canonical(t?.name);
 

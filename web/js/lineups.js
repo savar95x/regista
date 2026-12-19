@@ -2,9 +2,9 @@
 // and kept in memory. ESPN lists them once they're announced (about an hour before kick-off) and keeps them after the
 // match. A football-data.org match ("fd:" id) is looked up on ESPN's day scoreboards first, for its ESPN id.
 
-import { norm } from './names.js?v=6';
-import { parseScoreboard } from './sources.js?v=6';
-import { key } from './rules.js?v=6';
+import { norm } from './names.js?v=7';
+import { parseScoreboard } from './sources.js?v=7';
+import { key } from './rules.js?v=7';
 
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
 const ESPN_PROXY = './x/espn/apis/site/v2/sports/soccer';

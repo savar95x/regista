@@ -2,14 +2,14 @@
 // Android app's family (Barlow, the whistle's lime and olive) but laid out as a website: a sidebar on wide screens,
 // a top bar and tabs on phones, fixture rows that use the width. Plain DOM, re-rendered on every change, no motion.
 
-import * as Store from './store.js?v=6';
-import * as Drive from './drive.js?v=6';
-import * as Src from './sources.js?v=6';
-import * as Comps from './comps.js?v=6';
-import * as Sheets from './lineups.js?v=6';
-import * as Tables from './tables.js?v=6';
-import { key } from './rules.js?v=6';
-import { canonical, norm } from './names.js?v=6';
+import * as Store from './store.js?v=7';
+import * as Drive from './drive.js?v=7';
+import * as Src from './sources.js?v=7';
+import * as Comps from './comps.js?v=7';
+import * as Sheets from './lineups.js?v=7';
+import * as Tables from './tables.js?v=7';
+import { key } from './rules.js?v=7';
+import { canonical, norm } from './names.js?v=7';
 
 const { s } = Store;
 const $app = document.getElementById('app');
@@ -214,7 +214,7 @@ function render() {
   const r = route();
   const tab = tabOf(r);
   const main = h('main', { id: 'main' });
-  const brand = () => h('a', { class: 'brand', href: '#/up-next' }, h('img', { src: 'icon-512.png?v=6', alt: '' }), h('span', {}, 'Regista'));
+  const brand = () => h('a', { class: 'brand', href: '#/up-next' }, h('img', { src: 'icon-512.png?v=7', alt: '' }), h('span', {}, 'Regista'));
   $app.replaceChildren(
     h('aside', { class: 'side' },
       brand(),
@@ -348,7 +348,7 @@ function matchRow({ match: m, reasons }, isMuted) {
   const pens = done && m.homePens != null && m.awayPens != null ? `${m.homePens}–${m.awayPens} on pens` : '';
   const tag = live ? h('span', { class: 'tag live' }, 'Live') : m.status === 'POSTPONED' ? h('span', { class: 'tag warn' }, 'Postponed') : null;
   return h('a', { class: `match ${isMuted ? 'muted' : ''} ${done ? 'done' : ''}`, href: `#/match/${encodeURIComponent(m.id)}` },
-    h('span', { class: 'm-time' }, time),
+    h('span', { class: 'm-time' }, h('span', {}, time), tag ? tag.cloneNode(true) : null),
     side(m.home, true),
     h('span', { class: 'm-mid' }, done ? `${m.homeScore} – ${m.awayScore}` : 'v'),
     side(m.away, false),
@@ -451,8 +451,7 @@ function matchPage(main, id) {
   Sheets.load(m);
   const sheet = Sheets.sheets.get(m.id) ?? { state: Sheets.available(m) ? 'loading' : 'none' };
   const evs = (m.events?.length ? m.events : sheet.events) ?? [];
-  const stage = m.stage && !/^\d{4}/.test(m.stage) && m.stage !== m.compName ? m.stage : '';
-  page.append(subHead(m.compName, stage || null, from));
+  page.append(subHead(m.compName, stageOf(m) || null, from));
   page.append(hero(m, now));
   const cards = h('div', { class: 'mp-cards' });
   if (evs.length) cards.append(scorers(evs, sheet.state === 'ready' ? sheet.lineups.assists : []));
@@ -641,6 +640,8 @@ function bench(t, l, mine, assists) {
 // ---------- calendar ----------
 
 const slug = (x) => norm(x).replace(/\s+/g, '-');
+/** The stage worth saying ("Quarterfinals - 1st Leg"), not ESPN's season name ("2026 27 english premier league"). */
+const stageOf = (m) => (m.stage && !/^\d{4}/.test(m.stage) && m.stage !== m.compName ? m.stage : '');
 function leadList() {
   const st = s.settings;
   return [st.leadDay && { min: 1440, label: 'a day before', short: '1 day' }, st.leadHour && { min: 60, label: 'an hour before', short: '1 hour' }, st.leadFive && { min: 5, label: '5 minutes before', short: '5 min' }].filter(Boolean);
@@ -654,7 +655,7 @@ function downloadIcs(matches, filename) {
   const stamp = icsDate(Date.now());
   for (const m of matches) {
     lines.push('BEGIN:VEVENT', `UID:${m.id}@regista.savar.is-a.dev`, `DTSTAMP:${stamp}`, `DTSTART:${icsDate(m.kickoff)}`, `DTEND:${icsDate(m.kickoff + 2 * 3600000)}`,
-      `SUMMARY:${icsText(`${m.home.name} v ${m.away.name}`)}`, `DESCRIPTION:${icsText([m.compName, m.stage].filter(Boolean).join(' · '))}`);
+      `SUMMARY:${icsText(`${m.home.name} v ${m.away.name}`)}`, `DESCRIPTION:${icsText([m.compName, stageOf(m)].filter(Boolean).join(' · '))}`);
     if (m.venue) lines.push(`LOCATION:${icsText(m.venue)}`);
     for (const l of leadList()) lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsText(`${tname(m.home)} v ${tname(m.away)}`)}`, `TRIGGER:-PT${l.min}M`, 'END:VALARM');
     lines.push('END:VEVENT');
@@ -667,7 +668,7 @@ function downloadIcs(matches, filename) {
 }
 
 function gcalLink(m) {
-  const p = new URLSearchParams({ action: 'TEMPLATE', text: `${m.home.name} v ${m.away.name}`, dates: `${icsDate(m.kickoff)}/${icsDate(m.kickoff + 2 * 3600000)}`, details: [m.compName, m.stage].filter(Boolean).join(' · '), location: m.venue || '' });
+  const p = new URLSearchParams({ action: 'TEMPLATE', text: `${m.home.name} v ${m.away.name}`, dates: `${icsDate(m.kickoff)}/${icsDate(m.kickoff + 2 * 3600000)}`, details: [m.compName, stageOf(m)].filter(Boolean).join(' · '), location: m.venue || '' });
   return `https://calendar.google.com/calendar/render?${p}`;
 }
 
